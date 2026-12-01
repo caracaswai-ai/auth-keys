@@ -1,1 +1,9 @@
-{}
+{
+    "VIP-KEY-7SBY7YBQ": {
+        "durationDays": 1,
+        "maxDevices": 1,
+        "allowedHWIDs": [],
+        "usedBy": "AntiComp01",
+        "expiresAt": 1796199750
+    }
+}

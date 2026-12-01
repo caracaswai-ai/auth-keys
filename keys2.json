@@ -19,12 +19,5 @@
         "allowedHWIDs": [],
         "usedBy": "DxmxnteCee",
         "expiresAt": 1838580449
-    },
-    "VIP-KEY-J1ZW0ZD4": {
-        "durationDays": 500,
-        "maxDevices": 1,
-        "allowedHWIDs": [],
-        "usedBy": "10s",
-        "expiresAt": 1838909843
     }
 }

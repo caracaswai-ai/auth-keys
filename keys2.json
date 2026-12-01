@@ -12,5 +12,12 @@
         "allowedHWIDs": [],
         "usedBy": "LBO_Componente61",
         "expiresAt": 1837973684
+    },
+    "VIP-KEY-XETAGQRD": {
+        "durationDays": 1,
+        "maxDevices": 1,
+        "allowedHWIDs": [],
+        "usedBy": "AntiComp01",
+        "expiresAt": 1796194889
     }
 }

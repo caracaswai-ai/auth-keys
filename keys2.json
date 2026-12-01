@@ -1,11 +1,4 @@
 {
-    "VIP-KEY-8N527C0C": {
-        "durationDays": 500,
-        "maxDevices": 1,
-        "allowedHWIDs": [],
-        "usedBy": "TS_MTS6",
-        "expiresAt": 1837745998
-    },
     "VIP-KEY-CFGO889T": {
         "durationDays": 500,
         "maxDevices": 1,

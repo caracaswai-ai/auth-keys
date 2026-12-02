@@ -5,5 +5,12 @@
         "allowedHWIDs": [],
         "usedBy": "AntiComp01",
         "expiresAt": 1796199750
+    },
+    "VIP-KEY-9R3W1AVZ": {
+        "durationDays": 1,
+        "maxDevices": 1,
+        "allowedHWIDs": [],
+        "usedBy": "10sss",
+        "expiresAt": 1796284594
     }
 }

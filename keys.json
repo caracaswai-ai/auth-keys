@@ -1,1 +1,34 @@
-{}
+{
+  "version": 1,
+  "updated_at": 1797455173,
+  "licenses": [
+    {
+      "key_hash": "c5d0d8fae3a773cc706df83a7a4742ba060b79c6127fcfe95b7bc1f84330f905",
+      "roblox_user_id": 8293454205,
+      "roblox_username": "iTs_Julio0880",
+      "expires_at": 1797540462,
+      "status": "active"
+    },
+    {
+      "key_hash": "689a0608538a0ff60f71d9fa5689f74ad794ad200f02ce2e334581ed7e2eb7ee",
+      "roblox_user_id": 8030825445,
+      "roblox_username": "LMB_Demente3",
+      "expires_at": 1797541573,
+      "status": "active"
+    },
+    {
+      "key_hash": "ee38e20191910372dee0c0edece37fc3a6bd766209aa34962700ab3fef9ffc60",
+      "roblox_user_id": 8030825445,
+      "roblox_username": "LMB_Demente3",
+      "expires_at": 1840654732,
+      "status": "active"
+    },
+    {
+      "key_hash": "070118c83a4d0d65d46480eb1b24733ba67657713edd80f962232fbd269506f0",
+      "roblox_user_id": 8030825445,
+      "roblox_username": "LMB_Demente3",
+      "expires_at": 1840654843,
+      "status": "active"
+    }
+  ]
+}

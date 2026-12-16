@@ -1341,7 +1341,7 @@ Players.PlayerRemoving:Connect(function(player)
 end)
 
 -- ==========================================
--- 4.1 APARTADO SETTING: LOAD / SAVE / RESET CONFIG + PERFIL DE USUARIO
+-- 4.1 APARTADO SETTING: LOAD / SAVE / RESET CONFIG (EXCLUSIVA POR USUARIO Y PERSISTENTE) + PERFIL
 -- ==========================================
 local savedConfigMemory = nil
 
@@ -1360,7 +1360,7 @@ local configStatusLabel = Instance.new("TextLabel")
 configStatusLabel.Size = UDim2.new(1, -40, 0, 18)
 configStatusLabel.Position = UDim2.new(0, 20, 0, 38)
 configStatusLabel.BackgroundTransparency = 1
-configStatusLabel.Text = "Estado: Listo"
+configStatusLabel.Text = "Estado: Listo (Exclusiva para User ID " .. tostring(LocalPlayer.UserId) .. ")"
 configStatusLabel.TextColor3 = Color3.fromRGB(150, 150, 175)
 configStatusLabel.Font = Enum.Font.Gotham
 configStatusLabel.TextSize = 11
@@ -1414,6 +1414,8 @@ local function cloneConfigTable(cfg)
 		end
 	end
 	return {
+		ownerUserId = tonumber(cfg.ownerUserId) or LocalPlayer.UserId,
+		ownerDeviceId = tostring(cfg.ownerDeviceId or deviceID),
 		espActive = cfg.espActive == true,
 		linesActive = cfg.linesActive == true,
 		healthActive = cfg.healthActive == true,
@@ -1435,6 +1437,8 @@ local function serializeCurrentConfig()
 	end
 
 	return {
+		ownerUserId = LocalPlayer.UserId,
+		ownerDeviceId = tostring(deviceID),
 		espActive = espActive,
 		linesActive = linesActive,
 		healthActive = healthActive,
@@ -1447,6 +1451,11 @@ local function serializeCurrentConfig()
 		selectedClickMode = selectedClickMode,
 		keybinds = bindsSerialized
 	}
+end
+
+local function isConfigOwnedByCurrentUser(cfg)
+	if type(cfg) ~= "table" then return false end
+	return tonumber(cfg.ownerUserId) == LocalPlayer.UserId
 end
 
 local function applyConfigData(cfg)
@@ -1526,12 +1535,12 @@ local function readConfigFromDisk()
 					return HttpService:JSONDecode(raw)
 				end)
 				if decodedOk and type(decoded) == "table" then
-					return cloneConfigTable(decoded)
+					return cloneConfigTable(decoded), true
 				end
 			end
 		end
 	end
-	return nil
+	return nil, false
 end
 
 local function deleteConfigFromDisk()
@@ -1549,22 +1558,33 @@ saveConfigBtn.MouseButton1Click:Connect(function()
 	savedConfigMemory = cloneConfigTable(cfg)
 	local diskSaved = writeConfigToDisk(cfg)
 	configStatusLabel.Text = diskSaved
-		and "Estado: Configuración guardada en archivo y memoria ✔"
-		or "Estado: Configuración guardada en memoria ✔"
+		and ("Estado: Config guardada para User ID " .. tostring(LocalPlayer.UserId) .. " (persistente) ✔")
+		or ("Estado: Config guardada en sesión para User ID " .. tostring(LocalPlayer.UserId) .. " ✔")
 	configStatusLabel.TextColor3 = Color3.fromRGB(100, 235, 140)
 end)
 
 loadConfigBtn.MouseButton1Click:Connect(function()
-	local diskCfg = readConfigFromDisk()
+	local diskCfg, foundOnDisk = readConfigFromDisk()
 	local cfg = diskCfg or (savedConfigMemory and cloneConfigTable(savedConfigMemory))
+
 	if not cfg then
-		configStatusLabel.Text = "Estado: No hay configuración guardada"
+		configStatusLabel.Text = "Estado: No tienes configuración guardada"
 		configStatusLabel.TextColor3 = Color3.fromRGB(255, 180, 90)
 		return
 	end
+
+	if not isConfigOwnedByCurrentUser(cfg) then
+		configStatusLabel.Text = "Estado: Acceso denegado (config de otro usuario) 🚫"
+		configStatusLabel.TextColor3 = Color3.fromRGB(255, 85, 105)
+		return
+	end
+
 	savedConfigMemory = cloneConfigTable(cfg)
-	applyConfigData(cfg)
-	configStatusLabel.Text = "Estado: Configuración cargada ✔"
+	if not foundOnDisk then
+		writeConfigToDisk(savedConfigMemory)
+	end
+	applyConfigData(savedConfigMemory)
+	configStatusLabel.Text = "Estado: Tu configuración fue cargada ✔"
 	configStatusLabel.TextColor3 = Color3.fromRGB(110, 205, 255)
 end)
 
@@ -1572,6 +1592,8 @@ resetConfigBtn.MouseButton1Click:Connect(function()
 	savedConfigMemory = nil
 	deleteConfigFromDisk()
 	applyConfigData({
+		ownerUserId = LocalPlayer.UserId,
+		ownerDeviceId = tostring(deviceID),
 		espActive = false,
 		linesActive = false,
 		healthActive = false,
@@ -1584,7 +1606,7 @@ resetConfigBtn.MouseButton1Click:Connect(function()
 		selectedClickMode = "Click Derecho",
 		keybinds = {}
 	})
-	configStatusLabel.Text = "Estado: Configuración restablecida (todo apagado)"
+	configStatusLabel.Text = "Estado: Tu configuración fue restablecida"
 	configStatusLabel.TextColor3 = Color3.fromRGB(255, 115, 130)
 end)
 

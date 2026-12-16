@@ -1,16 +1,1 @@
-{
-    "VIP-KEY-9R3W1AVZ": {
-        "durationDays": 1,
-        "maxDevices": 1,
-        "allowedHWIDs": [],
-        "usedBy": "10sss",
-        "expiresAt": 1796284594
-    },
-    "VIP-KEY-ED9EVVXN": {
-        "durationDays": 500,
-        "maxDevices": 1,
-        "allowedHWIDs": [],
-        "usedBy": "10xs",
-        "expiresAt": 1839453312
-    }
-}
+{}

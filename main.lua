@@ -15,15 +15,40 @@ local Camera = workspace.CurrentCamera
 local CoreGui = game:GetService("CoreGui")
 local PlayerGui = LocalPlayer:WaitForChild("PlayerGui")
 
-local CONFIG_FILE_NAME = "01Panel_X_Jpanel_Config_" .. tostring(LocalPlayer.UserId) .. ".json"
+local CONFIG_FOLDER = "01Panel_Configs"
+local CONFIG_FILE_NAME = CONFIG_FOLDER .. "/01Panel_X_Jpanel_Config_" .. tostring(LocalPlayer.UserId) .. ".json"
 
 local success, clientId = pcall(function()
 	return AnalyticsService:GetClientId()
 end)
 local deviceID = (success and clientId) or tostring(LocalPlayer.UserId)
 
+local function safeDrawing(className, props)
+	local ok, obj = pcall(function()
+		return Drawing.new(className)
+	end)
+	if not ok or not obj then return nil end
+	if props then
+		for k, v in pairs(props) do
+			pcall(function() obj[k] = v end)
+		end
+	end
+	return obj
+end
+
+local function safeRemoveDrawing(obj)
+	if not obj then return end
+	pcall(function()
+		if obj.Remove then
+			obj:Remove()
+		elseif obj.Destroy then
+			obj:Destroy()
+		end
+	end)
+end
+
 -- ==========================================
--- 1. SCREEN GUI INDEPENDIENTE PARA EL CONTADOR (FIJO, NO SE QUITA CON LA TECLA K)
+-- 1. SCREEN GUI INDEPENDIENTE PARA EL CONTADOR
 -- ==========================================
 local counterGui = Instance.new("ScreenGui")
 counterGui.Name = "01Counter_Independent"
@@ -309,14 +334,10 @@ local function attachButtonHover(btn, normalBg, hoverBg, normalText, hoverText)
 		}):Play()
 	end)
 	btn.MouseButton1Down:Connect(function()
-		TweenService:Create(btn, TweenInfo.new(0.08), {
-			Size = UDim2.new(0, 27, 0, 27)
-		}):Play()
+		TweenService:Create(btn, TweenInfo.new(0.08), { Size = UDim2.new(0, 27, 0, 27) }):Play()
 	end)
 	btn.MouseButton1Up:Connect(function()
-		TweenService:Create(btn, TweenInfo.new(0.12, Enum.EasingStyle.Back, Enum.EasingDirection.Out), {
-			Size = UDim2.new(0, 30, 0, 30)
-		}):Play()
+		TweenService:Create(btn, TweenInfo.new(0.12, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Size = UDim2.new(0, 30, 0, 30) }):Play()
 	end)
 end
 
@@ -373,7 +394,6 @@ local visualCatBtn, visualCatStroke = createSideTabButton("Visual", 40)
 local aimbotCatBtn, aimbotCatStroke = createSideTabButton("Aimbot", 84)
 local settingCatBtn, settingCatStroke = createSideTabButton("Setting", 128)
 
--- Contenedores de pestañas (Visual, Aimbot y Setting)
 local visualTabFrame = Instance.new("Frame")
 visualTabFrame.Name = "VisualTab"
 visualTabFrame.Size = UDim2.new(1, -180, 1, -46)
@@ -390,15 +410,18 @@ aimbotTabFrame.BackgroundTransparency = 1
 aimbotTabFrame.Visible = false
 aimbotTabFrame.Parent = mainPanel
 
-local settingTabFrame = Instance.new("Frame")
+local settingTabFrame = Instance.new("ScrollingFrame")
 settingTabFrame.Name = "SettingTab"
 settingTabFrame.Size = UDim2.new(1, -180, 1, -46)
 settingTabFrame.Position = UDim2.new(0, 180, 0, 46)
 settingTabFrame.BackgroundTransparency = 1
+settingTabFrame.ScrollBarThickness = 4
+settingTabFrame.CanvasSize = UDim2.new(0, 0, 0, 560)
 settingTabFrame.Visible = false
 settingTabFrame.Parent = mainPanel
 
 local currentTabName = "Visual"
+local visualHovered, aimbotHovered, settingHovered = false, false, false
 
 local function animateTabButton(btn, stroke, active, hovered)
 	local targetBg = active and Color3.fromRGB(30, 20, 38) or (hovered and Color3.fromRGB(24, 24, 31) or Color3.fromRGB(18, 18, 22))
@@ -411,29 +434,16 @@ local function animateTabButton(btn, stroke, active, hovered)
 		TextColor3 = targetText,
 		Position = UDim2.new(0, targetX, 0, btn.Position.Y.Offset)
 	}):Play()
-
-	TweenService:Create(stroke, TweenInfo.new(0.18), {
-		Transparency = targetStrokeTrans
-	}):Play()
+	TweenService:Create(stroke, TweenInfo.new(0.18), { Transparency = targetStrokeTrans }):Play()
 end
-
-local visualHovered = false
-local aimbotHovered = false
-local settingHovered = false
 
 local function refreshTabs()
 	visualTabFrame.Visible = (currentTabName == "Visual")
 	aimbotTabFrame.Visible = (currentTabName == "Aimbot")
 	settingTabFrame.Visible = (currentTabName == "Setting")
-
 	animateTabButton(visualCatBtn, visualCatStroke, currentTabName == "Visual", visualHovered)
 	animateTabButton(aimbotCatBtn, aimbotCatStroke, currentTabName == "Aimbot", aimbotHovered)
 	animateTabButton(settingCatBtn, settingCatStroke, currentTabName == "Setting", settingHovered)
-end
-
-local function selectTab(tabName)
-	currentTabName = tabName
-	refreshTabs()
 end
 
 visualCatBtn.MouseEnter:Connect(function() visualHovered = true; refreshTabs() end)
@@ -443,18 +453,20 @@ aimbotCatBtn.MouseLeave:Connect(function() aimbotHovered = false; refreshTabs() 
 settingCatBtn.MouseEnter:Connect(function() settingHovered = true; refreshTabs() end)
 settingCatBtn.MouseLeave:Connect(function() settingHovered = false; refreshTabs() end)
 
-visualCatBtn.MouseButton1Click:Connect(function() selectTab("Visual") end)
-aimbotCatBtn.MouseButton1Click:Connect(function() selectTab("Aimbot") end)
-settingCatBtn.MouseButton1Click:Connect(function() selectTab("Setting") end)
+visualCatBtn.MouseButton1Click:Connect(function() currentTabName = "Visual"; refreshTabs() end)
+aimbotCatBtn.MouseButton1Click:Connect(function() currentTabName = "Aimbot"; refreshTabs() end)
+settingCatBtn.MouseButton1Click:Connect(function() currentTabName = "Setting"; refreshTabs() end)
 refreshTabs()
 
 -- ==========================================
--- SISTEMA DE TECLAS RÁPIDAS (HOTKEYS)
+-- HOTKEYS Y CONTROLES UI
 -- ==========================================
 local keybinds = {
 	esp = nil,
+	box = nil,
+	names = nil,
 	lines = nil,
-	health = nil,
+	skeleton = nil,
 	aimbot = nil,
 	wallCheck = nil,
 	fov = nil
@@ -464,10 +476,7 @@ local listeningBindId = nil
 local toggleActions = {}
 
 local function formatKeyCode(keyCode)
-	if not keyCode then
-		return "None"
-	end
-	return keyCode.Name
+	return keyCode and keyCode.Name or "None"
 end
 
 local function refreshBindButtonText(bindId)
@@ -512,39 +521,31 @@ local function createToggleRow(parent, name, posY, bindId, rowHeight)
 	textLabel.TextXAlignment = Enum.TextXAlignment.Left
 	textLabel.Parent = frame
 
-	local bindBtn = Instance.new("TextButton")
-	bindBtn.Name = "BindButton_" .. tostring(bindId)
-	bindBtn.Size = UDim2.new(0, 56, 0, 22)
-	bindBtn.Position = UDim2.new(1, -118, 0.5, -11)
-	bindBtn.BackgroundColor3 = Color3.fromRGB(32, 32, 42)
-	bindBtn.Text = "None"
-	bindBtn.TextColor3 = Color3.fromRGB(165, 165, 185)
-	bindBtn.Font = Enum.Font.GothamBold
-	bindBtn.TextSize = 11
-	bindBtn.AutoButtonColor = false
-	bindBtn.BorderSizePixel = 0
-	bindBtn.Parent = frame
+	local switchBg, circle, bindBtn
+	if bindId then
+		bindBtn = Instance.new("TextButton")
+		bindBtn.Name = "BindButton_" .. tostring(bindId)
+		bindBtn.Size = UDim2.new(0, 56, 0, 22)
+		bindBtn.Position = UDim2.new(1, -118, 0.5, -11)
+		bindBtn.BackgroundColor3 = Color3.fromRGB(32, 32, 42)
+		bindBtn.Text = "None"
+		bindBtn.TextColor3 = Color3.fromRGB(165, 165, 185)
+		bindBtn.Font = Enum.Font.GothamBold
+		bindBtn.TextSize = 11
+		bindBtn.AutoButtonColor = false
+		bindBtn.BorderSizePixel = 0
+		bindBtn.Parent = frame
+		Instance.new("UICorner", bindBtn).CornerRadius = UDim.new(0, 5)
+		bindButtons[bindId] = bindBtn
+		bindBtn.MouseButton1Click:Connect(function()
+			local prev = listeningBindId
+			listeningBindId = (listeningBindId == bindId) and nil or bindId
+			if prev then refreshBindButtonText(prev) end
+			refreshBindButtonText(bindId)
+		end)
+	end
 
-	local bindCorner = Instance.new("UICorner")
-	bindCorner.CornerRadius = UDim.new(0, 5)
-	bindCorner.Parent = bindBtn
-
-	local bindStroke = Instance.new("UIStroke")
-	bindStroke.Color = Color3.fromRGB(70, 60, 90)
-	bindStroke.Thickness = 1
-	bindStroke.Transparency = 0.5
-	bindStroke.Parent = bindBtn
-
-	bindButtons[bindId] = bindBtn
-
-	bindBtn.MouseButton1Click:Connect(function()
-		local previous = listeningBindId
-		listeningBindId = (listeningBindId == bindId) and nil or bindId
-		if previous then refreshBindButtonText(previous) end
-		refreshBindButtonText(bindId)
-	end)
-
-	local switchBg = Instance.new("TextButton")
+	switchBg = Instance.new("TextButton")
 	switchBg.Size = UDim2.new(0, 44, 0, 22)
 	switchBg.Position = UDim2.new(1, -54, 0.5, -11)
 	switchBg.BackgroundColor3 = Color3.fromRGB(45, 45, 55)
@@ -552,64 +553,31 @@ local function createToggleRow(parent, name, posY, bindId, rowHeight)
 	switchBg.AutoButtonColor = false
 	switchBg.BorderSizePixel = 0
 	switchBg.Parent = frame
+	Instance.new("UICorner", switchBg).CornerRadius = UDim.new(1, 0)
 
-	local bgCorner = Instance.new("UICorner")
-	bgCorner.CornerRadius = UDim.new(1, 0)
-	bgCorner.Parent = switchBg
-
-	local circle = Instance.new("Frame")
+	circle = Instance.new("Frame")
 	circle.Size = UDim2.new(0, 16, 0, 16)
 	circle.Position = UDim2.new(0, 3, 0.5, -8)
 	circle.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
 	circle.BorderSizePixel = 0
 	circle.Parent = switchBg
-
-	local circleCorner = Instance.new("UICorner")
-	circleCorner.CornerRadius = UDim.new(1, 0)
-	circleCorner.Parent = circle
-
-	switchBg.MouseEnter:Connect(function()
-		TweenService:Create(rowStroke, TweenInfo.new(0.15), { Transparency = 0.35 }):Play()
-		TweenService:Create(circle, TweenInfo.new(0.15), { Size = UDim2.new(0, 17, 0, 17) }):Play()
-	end)
-	switchBg.MouseLeave:Connect(function()
-		TweenService:Create(rowStroke, TweenInfo.new(0.15), { Transparency = 0.85 }):Play()
-		TweenService:Create(circle, TweenInfo.new(0.15), { Size = UDim2.new(0, 16, 0, 16) }):Play()
-	end)
+	Instance.new("UICorner", circle).CornerRadius = UDim.new(1, 0)
 
 	return switchBg, circle, frame, rowStroke, textLabel
 end
 
-local function pulseControl(btn, baseSize, pressSize, baseColor, flashColor)
-	TweenService:Create(btn, TweenInfo.new(0.07, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
-		Size = pressSize,
-		BackgroundColor3 = flashColor
-	}):Play()
-	task.delay(0.08, function()
-		if btn and btn.Parent then
-			TweenService:Create(btn, TweenInfo.new(0.16, Enum.EasingStyle.Back, Enum.EasingDirection.Out), {
-				Size = baseSize,
-				BackgroundColor3 = baseColor
-			}):Play()
-		end
-	end)
-end
-
 local function createStepperRow(parent, name, posY, initialText, onMinus, onPlus, rowHeight)
-	local h = rowHeight or 42
+	local h = rowHeight or 36
 	local frame = Instance.new("Frame")
 	frame.Size = UDim2.new(1, -40, 0, h)
 	frame.Position = UDim2.new(0, 20, 0, posY)
 	frame.BackgroundColor3 = Color3.fromRGB(22, 22, 28)
 	frame.BorderSizePixel = 0
 	frame.Parent = parent
-
-	local corner = Instance.new("UICorner")
-	corner.CornerRadius = UDim.new(0, 6)
-	corner.Parent = frame
+	Instance.new("UICorner", frame).CornerRadius = UDim.new(0, 6)
 
 	local textLabel = Instance.new("TextLabel")
-	textLabel.Size = UDim2.new(0.50, -10, 1, 0)
+	textLabel.Size = UDim2.new(0.46, -10, 1, 0)
 	textLabel.Position = UDim2.new(0, 15, 0, 0)
 	textLabel.BackgroundTransparency = 1
 	textLabel.Text = name
@@ -619,29 +587,21 @@ local function createStepperRow(parent, name, posY, initialText, onMinus, onPlus
 	textLabel.TextXAlignment = Enum.TextXAlignment.Left
 	textLabel.Parent = frame
 
-	local minusBaseSize = UDim2.new(0, 28, 0, 24)
-	local minusPressSize = UDim2.new(0, 24, 0, 21)
-	local minusBaseColor = Color3.fromRGB(38, 38, 48)
-
 	local minusBtn = Instance.new("TextButton")
-	minusBtn.Size = minusBaseSize
-	minusBtn.Position = UDim2.new(1, -112, 0.5, -12)
-	minusBtn.BackgroundColor3 = minusBaseColor
+	minusBtn.Size = UDim2.new(0, 28, 0, 24)
+	minusBtn.Position = UDim2.new(1, -124, 0.5, -12)
+	minusBtn.BackgroundColor3 = Color3.fromRGB(38, 38, 48)
 	minusBtn.Text = "-"
 	minusBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
 	minusBtn.Font = Enum.Font.GothamBold
 	minusBtn.TextSize = 15
 	minusBtn.BorderSizePixel = 0
-	minusBtn.AutoButtonColor = false
 	minusBtn.Parent = frame
-
-	local minusCorner = Instance.new("UICorner")
-	minusCorner.CornerRadius = UDim.new(0, 5)
-	minusCorner.Parent = minusBtn
+	Instance.new("UICorner", minusBtn).CornerRadius = UDim.new(0, 5)
 
 	local valueLabel = Instance.new("TextLabel")
-	valueLabel.Size = UDim2.new(0, 46, 0, 24)
-	valueLabel.Position = UDim2.new(1, -80, 0.5, -12)
+	valueLabel.Size = UDim2.new(0, 58, 0, 24)
+	valueLabel.Position = UDim2.new(1, -94, 0.5, -12)
 	valueLabel.BackgroundTransparency = 1
 	valueLabel.Text = initialText
 	valueLabel.TextColor3 = Color3.fromRGB(255, 100, 200)
@@ -649,77 +609,32 @@ local function createStepperRow(parent, name, posY, initialText, onMinus, onPlus
 	valueLabel.TextSize = 12
 	valueLabel.Parent = frame
 
-	local plusBaseSize = UDim2.new(0, 28, 0, 24)
-	local plusPressSize = UDim2.new(0, 24, 0, 21)
-	local plusBaseColor = Color3.fromRGB(190, 20, 120)
-
 	local plusBtn = Instance.new("TextButton")
-	plusBtn.Size = plusBaseSize
+	plusBtn.Size = UDim2.new(0, 28, 0, 24)
 	plusBtn.Position = UDim2.new(1, -34, 0.5, -12)
-	plusBtn.BackgroundColor3 = plusBaseColor
+	plusBtn.BackgroundColor3 = Color3.fromRGB(190, 20, 120)
 	plusBtn.Text = "+"
 	plusBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
 	plusBtn.Font = Enum.Font.GothamBold
 	plusBtn.TextSize = 15
 	plusBtn.BorderSizePixel = 0
-	plusBtn.AutoButtonColor = false
 	plusBtn.Parent = frame
+	Instance.new("UICorner", plusBtn).CornerRadius = UDim.new(0, 5)
 
-	local plusCorner = Instance.new("UICorner")
-	plusCorner.CornerRadius = UDim.new(0, 5)
-	plusCorner.Parent = plusBtn
-
-	minusBtn.MouseEnter:Connect(function()
-		TweenService:Create(minusBtn, TweenInfo.new(0.14), { BackgroundColor3 = Color3.fromRGB(55, 55, 70) }):Play()
-	end)
-	minusBtn.MouseLeave:Connect(function()
-		TweenService:Create(minusBtn, TweenInfo.new(0.14), { BackgroundColor3 = minusBaseColor }):Play()
-	end)
-
-	plusBtn.MouseEnter:Connect(function()
-		TweenService:Create(plusBtn, TweenInfo.new(0.14), { BackgroundColor3 = Color3.fromRGB(225, 35, 145) }):Play()
-	end)
-	plusBtn.MouseLeave:Connect(function()
-		TweenService:Create(plusBtn, TweenInfo.new(0.14), { BackgroundColor3 = plusBaseColor }):Play()
-	end)
-
-	minusBtn.MouseButton1Click:Connect(function()
-		pulseControl(minusBtn, minusBaseSize, minusPressSize, Color3.fromRGB(55, 55, 70), Color3.fromRGB(120, 50, 100))
-		onMinus(valueLabel)
-		TweenService:Create(valueLabel, TweenInfo.new(0.12), { TextColor3 = Color3.fromRGB(255, 255, 255) }):Play()
-		task.delay(0.12, function()
-			if valueLabel and valueLabel.Parent then
-				TweenService:Create(valueLabel, TweenInfo.new(0.18), { TextColor3 = Color3.fromRGB(255, 100, 200) }):Play()
-			end
-		end)
-	end)
-
-	plusBtn.MouseButton1Click:Connect(function()
-		pulseControl(plusBtn, plusBaseSize, plusPressSize, Color3.fromRGB(225, 35, 145), Color3.fromRGB(255, 90, 180))
-		onPlus(valueLabel)
-		TweenService:Create(valueLabel, TweenInfo.new(0.12), { TextColor3 = Color3.fromRGB(255, 255, 255) }):Play()
-		task.delay(0.12, function()
-			if valueLabel and valueLabel.Parent then
-				TweenService:Create(valueLabel, TweenInfo.new(0.18), { TextColor3 = Color3.fromRGB(255, 100, 200) }):Play()
-			end
-		end)
-	end)
-
+	minusBtn.MouseButton1Click:Connect(function() onMinus(valueLabel) end)
+	plusBtn.MouseButton1Click:Connect(function() onPlus(valueLabel) end)
 	return valueLabel
 end
 
 local function createSelectorRow(parent, name, posY, options, currentIndex, onChange, rowHeight)
-	local h = rowHeight or 42
+	local h = rowHeight or 36
 	local frame = Instance.new("Frame")
 	frame.Size = UDim2.new(1, -40, 0, h)
 	frame.Position = UDim2.new(0, 20, 0, posY)
 	frame.BackgroundColor3 = Color3.fromRGB(22, 22, 28)
 	frame.BorderSizePixel = 0
 	frame.Parent = parent
-
-	local corner = Instance.new("UICorner")
-	corner.CornerRadius = UDim.new(0, 6)
-	corner.Parent = frame
+	Instance.new("UICorner", frame).CornerRadius = UDim.new(0, 6)
 
 	local textLabel = Instance.new("TextLabel")
 	textLabel.Size = UDim2.new(0.45, -10, 1, 0)
@@ -741,26 +656,8 @@ local function createSelectorRow(parent, name, posY, options, currentIndex, onCh
 	selectorBtn.Font = Enum.Font.GothamBold
 	selectorBtn.TextSize = 12
 	selectorBtn.BorderSizePixel = 0
-	selectorBtn.AutoButtonColor = false
 	selectorBtn.Parent = frame
-
-	local selCorner = Instance.new("UICorner")
-	selCorner.CornerRadius = UDim.new(0, 6)
-	selCorner.Parent = selectorBtn
-
-	local selStroke = Instance.new("UIStroke")
-	selStroke.Color = Color3.fromRGB(190, 20, 120)
-	selStroke.Thickness = 1
-	selStroke.Parent = selectorBtn
-
-	selectorBtn.MouseEnter:Connect(function()
-		TweenService:Create(selectorBtn, TweenInfo.new(0.14), { BackgroundColor3 = Color3.fromRGB(54, 34, 62) }):Play()
-		TweenService:Create(selStroke, TweenInfo.new(0.14), { Thickness = 1.5 }):Play()
-	end)
-	selectorBtn.MouseLeave:Connect(function()
-		TweenService:Create(selectorBtn, TweenInfo.new(0.14), { BackgroundColor3 = Color3.fromRGB(38, 26, 44) }):Play()
-		TweenService:Create(selStroke, TweenInfo.new(0.14), { Thickness = 1 }):Play()
-	end)
+	Instance.new("UICorner", selectorBtn).CornerRadius = UDim.new(0, 6)
 
 	local idx = currentIndex
 	local function setOptionByValue(value)
@@ -781,30 +678,43 @@ local function createSelectorRow(parent, name, posY, options, currentIndex, onCh
 		idx = (idx % #options) + 1
 		local chosen = options[idx]
 		selectorBtn.Text = chosen .. " ▾"
-		TweenService:Create(selectorBtn, TweenInfo.new(0.08), { BackgroundColor3 = Color3.fromRGB(190, 20, 120), TextColor3 = Color3.fromRGB(255, 255, 255) }):Play()
-		task.delay(0.1, function()
-			if selectorBtn and selectorBtn.Parent then
-				TweenService:Create(selectorBtn, TweenInfo.new(0.16), { BackgroundColor3 = Color3.fromRGB(54, 34, 62), TextColor3 = Color3.fromRGB(255, 100, 200) }):Play()
-			end
-		end)
 		onChange(chosen)
 	end)
 
 	return selectorBtn, setOptionByValue
 end
 
--- Opciones de Visual (todas desactivadas al iniciar)
-local espToggle, espCircle, espRow, espStroke, espLabel = createToggleRow(visualTabFrame, "ESP", 20, "esp", 42)
-local linesToggle, linesCircle, linesRow, linesStroke, linesLabel = createToggleRow(visualTabFrame, "Lines", 72, "lines", 42)
-local healthToggle, healthCircle, healthRow, healthStroke, healthLabel = createToggleRow(visualTabFrame, "Health", 124, "health", 42)
+-- Límites de distancia (100 a 10000)
+local DISTANCE_MIN = 100
+local DISTANCE_MAX = 10000
+local DISTANCE_STEP = 100
+local espMaxDistance = 5000
+local aimbotMaxDistance = 2500
 
--- Estado y opciones de Aimbot (todas las funciones desactivadas al iniciar)
+-- Opciones de Visual
+local espToggle, espCircle, espRow, espStroke, espLabel = createToggleRow(visualTabFrame, "ESP (Highlight)", 16, "esp", 40)
+local boxToggle, boxCircle, boxRow, boxStroke, boxLabel = createToggleRow(visualTabFrame, "Box", 62, "box", 40)
+local namesToggle, namesCircle, namesRow, namesStroke, namesLabel = createToggleRow(visualTabFrame, "Names", 108, "names", 40)
+local linesToggle, linesCircle, linesRow, linesStroke, linesLabel = createToggleRow(visualTabFrame, "Lines", 154, "lines", 40)
+local skeletonToggle, skeletonCircle, skeletonRow, skeletonStroke, skeletonLabel = createToggleRow(visualTabFrame, "Skeleton (Ultra Thin)", 200, "skeleton", 40)
+
+local espDistValueLabel = createStepperRow(visualTabFrame, "ESP Distance", 248, tostring(espMaxDistance),
+	function(lbl)
+		espMaxDistance = math.clamp(espMaxDistance - DISTANCE_STEP, DISTANCE_MIN, DISTANCE_MAX)
+		lbl.Text = tostring(espMaxDistance)
+	end,
+	function(lbl)
+		espMaxDistance = math.clamp(espMaxDistance + DISTANCE_STEP, DISTANCE_MIN, DISTANCE_MAX)
+		lbl.Text = tostring(espMaxDistance)
+	end, 36)
+
+-- Estado y opciones de Aimbot
 local aimbotActive = false
 local showFovActive = false
 local wallCheckActive = false
-local fovRadius = 120        -- Radio en píxeles (20 a 600)
-local fovTransparency = 0.00 -- Transparencia del círculo FOV (0.00 = opaco, 1.00 = invisible)
-local smoothness = 0.20      -- Suavidad (0.05 = muy suave, 1.00 = instantáneo)
+local fovRadius = 120
+local fovTransparency = 0.00
+local smoothness = 0.20
 local clickModes = { "Click Derecho", "Click Izquierdo", "Ambos" }
 local selectedClickMode = "Click Derecho"
 
@@ -817,132 +727,155 @@ local _, setClickModeOption = createSelectorRow(aimbotTabFrame, "Aimbot Click", 
 end, 36)
 
 local fovValueLabel = createStepperRow(aimbotTabFrame, "FOV Size", 182, tostring(fovRadius),
-	function(lbl)
-		fovRadius = math.clamp(fovRadius - 15, 20, 600)
-		lbl.Text = tostring(fovRadius)
-	end,
-	function(lbl)
-		fovRadius = math.clamp(fovRadius + 15, 20, 600)
-		lbl.Text = tostring(fovRadius)
-	end,
-	36
-)
+	function(lbl) fovRadius = math.clamp(fovRadius - 15, 20, 600); lbl.Text = tostring(fovRadius) end,
+	function(lbl) fovRadius = math.clamp(fovRadius + 15, 20, 600); lbl.Text = tostring(fovRadius) end, 36)
 
 local fovTransparencyValueLabel = createStepperRow(aimbotTabFrame, "FOV Transparency", 224, string.format("%.2f", fovTransparency),
-	function(lbl)
-		fovTransparency = math.clamp(fovTransparency - 0.05, 0.00, 1.00)
-		lbl.Text = string.format("%.2f", fovTransparency)
-	end,
-	function(lbl)
-		fovTransparency = math.clamp(fovTransparency + 0.05, 0.00, 1.00)
-		lbl.Text = string.format("%.2f", fovTransparency)
-	end,
-	36
-)
+	function(lbl) fovTransparency = math.clamp(fovTransparency - 0.05, 0.00, 1.00); lbl.Text = string.format("%.2f", fovTransparency) end,
+	function(lbl) fovTransparency = math.clamp(fovTransparency + 0.05, 0.00, 1.00); lbl.Text = string.format("%.2f", fovTransparency) end, 36)
 
 local smoothnessValueLabel = createStepperRow(aimbotTabFrame, "Smoothness", 266, string.format("%.2f", smoothness),
+	function(lbl) smoothness = math.clamp(smoothness - 0.05, 0.05, 1.00); lbl.Text = string.format("%.2f", smoothness) end,
+	function(lbl) smoothness = math.clamp(smoothness + 0.05, 0.05, 1.00); lbl.Text = string.format("%.2f", smoothness) end, 36)
+
+local aimbotDistValueLabel = createStepperRow(aimbotTabFrame, "Aimbot Distance", 308, tostring(aimbotMaxDistance),
 	function(lbl)
-		smoothness = math.clamp(smoothness - 0.05, 0.05, 1.00)
-		lbl.Text = string.format("%.2f", smoothness)
+		aimbotMaxDistance = math.clamp(aimbotMaxDistance - DISTANCE_STEP, DISTANCE_MIN, DISTANCE_MAX)
+		lbl.Text = tostring(aimbotMaxDistance)
 	end,
 	function(lbl)
-		smoothness = math.clamp(smoothness + 0.05, 0.05, 1.00)
-		lbl.Text = string.format("%.2f", smoothness)
-	end,
-	36
-)
+		aimbotMaxDistance = math.clamp(aimbotMaxDistance + DISTANCE_STEP, DISTANCE_MIN, DISTANCE_MAX)
+		lbl.Text = tostring(aimbotMaxDistance)
+	end, 36)
 
--- Círculo visual de FOV alrededor del cursor
-local fovCircle = Drawing.new("Circle")
-fovCircle.Visible = false
-fovCircle.Thickness = 1.5
-fovCircle.NumSides = 64
-fovCircle.Radius = fovRadius
-fovCircle.Transparency = 1 - fovTransparency
-fovCircle.Filled = false
-fovCircle.Color = Color3.fromRGB(255, 100, 200)
+local fovCircle = safeDrawing("Circle", {
+	Visible = false,
+	Thickness = 1.5,
+	NumSides = 64,
+	Radius = fovRadius,
+	Transparency = 1 - fovTransparency,
+	Filled = false,
+	Color = Color3.fromRGB(255, 100, 200)
+})
 
--- ==========================================
--- 3.1 SISTEMA DE ARRASTRE (DRAG & DROP)
--- ==========================================
+-- Drag & Drop
 local function makeDraggable(topbarObject, targetObject)
 	local dragging = false
 	local dragInput, dragStart, startPos
-
 	topbarObject.InputBegan:Connect(function(input)
 		if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
 			dragging = true
 			dragStart = input.Position
 			startPos = targetObject.Position
-
 			input.Changed:Connect(function()
-				if input.UserInputState == Enum.UserInputState.End then
-					dragging = false
-				end
+				if input.UserInputState == Enum.UserInputState.End then dragging = false end
 			end)
 		end
 	end)
-
 	topbarObject.InputChanged:Connect(function(input)
 		if input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType == Enum.UserInputType.Touch then
 			dragInput = input
 		end
 	end)
-
 	UserInputService.InputChanged:Connect(function(input)
 		if input == dragInput and dragging then
 			local delta = input.Position - dragStart
-			targetObject.Position = UDim2.new(
-				startPos.X.Scale,
-				startPos.X.Offset + delta.X,
-				startPos.Y.Scale,
-				startPos.Y.Offset + delta.Y
-			)
+			targetObject.Position = UDim2.new(startPos.X.Scale, startPos.X.Offset + delta.X, startPos.Y.Scale, startPos.Y.Offset + delta.Y)
 		end
 	end)
 end
-
 makeDraggable(keyFrame, keyFrame)
 makeDraggable(topBar, mainPanel)
 
 -- ==========================================
--- 4. LÓGICA ESP, LINES, HEALTH Y CURSOR AIMBOT + WALL CHECK
+-- 4. WHITELIST + ESP, BOX, NAMES, LINES, SKELETON Y AIMBOT
 -- ==========================================
 local espActive = false
+local boxActive = false
+local namesActive = false
 local linesActive = false
-local healthActive = false
-local drawings = {}
-local healthConnections = {}
+local skeletonActive = false
+
+local whitelistFriends = true
+local whitelistUserIds = {}
+local friendIdsCache = {}
+
+task.spawn(function()
+	pcall(function()
+		local pages = Players:GetFriendsAsync(LocalPlayer.UserId)
+		while true do
+			for _, item in ipairs(pages:GetCurrentPage()) do
+				friendIdsCache[tonumber(item.Id)] = true
+			end
+			if pages.IsFinished then break end
+			pages:AdvanceToNextPageAsync()
+		end
+	end)
+end)
+
+local function isWhitelisted(player)
+	if not player then return false end
+	if whitelistFriends and friendIdsCache[player.UserId] then
+		return true
+	end
+	return whitelistUserIds[player.UserId] == true
+end
+
+local lineDrawings = {}
+local boxDrawings = {}
+local nameDrawings = {}
+local skeletonDrawings = {}
+local charConnections = {}
 local connection
-local MAX_DISTANCE = 500
+local lockedTargetPlayer = nil
+
+-- Skeleton fino y compatible con ejecutores
+local SKELETON_THICKNESS = 1
+local SKELETON_TRANSPARENCY = 0.65
+
+local R15_BONES = {
+	{ "Head", "UpperTorso" },
+	{ "UpperTorso", "LowerTorso" },
+	{ "UpperTorso", "LeftUpperArm" },
+	{ "LeftUpperArm", "LeftLowerArm" },
+	{ "LeftLowerArm", "LeftHand" },
+	{ "UpperTorso", "RightUpperArm" },
+	{ "RightUpperArm", "RightLowerArm" },
+	{ "RightLowerArm", "RightHand" },
+	{ "LowerTorso", "LeftUpperLeg" },
+	{ "LeftUpperLeg", "LeftLowerLeg" },
+	{ "LeftLowerLeg", "LeftFoot" },
+	{ "LowerTorso", "RightUpperLeg" },
+	{ "RightUpperLeg", "RightLowerLeg" },
+	{ "RightLowerLeg", "RightFoot" },
+}
+
+local R6_BONES = {
+	{ "Head", "Torso" },
+	{ "Torso", "Left Arm" },
+	{ "Torso", "Right Arm" },
+	{ "Torso", "Left Leg" },
+	{ "Torso", "Right Leg" },
+}
 
 local raycastParams = RaycastParams.new()
 raycastParams.FilterType = Enum.RaycastFilterType.Exclude
 
 local function hasLineOfSight(char, headPart)
-	if not Camera or not headPart then
-		return false
-	end
+	if not Camera or not headPart then return false end
 	local origin = Camera.CFrame.Position
 	local direction = headPart.Position - origin
 	local rayResult = workspace:Raycast(origin, direction, raycastParams)
-	if not rayResult then
-		return true
-	end
+	if not rayResult then return true end
 	return rayResult.Instance:IsDescendantOf(char)
 end
 
 local function isAimClickHeld()
 	local rightHeld = UserInputService:IsMouseButtonPressed(Enum.UserInputType.MouseButton2)
 	local leftHeld = UserInputService:IsMouseButtonPressed(Enum.UserInputType.MouseButton1)
-
-	if selectedClickMode == "Click Derecho" then
-		return rightHeld
-	elseif selectedClickMode == "Click Izquierdo" then
-		return leftHeld
-	elseif selectedClickMode == "Ambos" then
-		return rightHeld or leftHeld
-	end
+	if selectedClickMode == "Click Derecho" then return rightHeld
+	elseif selectedClickMode == "Click Izquierdo" then return leftHeld
+	elseif selectedClickMode == "Ambos" then return rightHeld or leftHeld end
 	return false
 end
 
@@ -950,255 +883,402 @@ local function moveCursorToward(targetScreenPos, alpha)
 	local mousePos = UserInputService:GetMouseLocation()
 	local deltaX = (targetScreenPos.X - mousePos.X) * alpha
 	local deltaY = (targetScreenPos.Y - mousePos.Y) * alpha
-
-	if math.abs(deltaX) < 0.1 and math.abs(deltaY) < 0.1 then
-		return
-	end
-
-	if mousemoverel then
-		mousemoverel(deltaX, deltaY)
-	elseif Input and Input.MoveMouse then
-		Input.MoveMouse(deltaX, deltaY)
-	end
+	if math.abs(deltaX) < 0.1 and math.abs(deltaY) < 0.1 then return end
+	if mousemoverel then mousemoverel(deltaX, deltaY)
+	elseif Input and Input.MoveMouse then Input.MoveMouse(deltaX, deltaY) end
 end
 
-local function getClosestTargetInFov(localCharacter)
+local function getPlayerAimTarget(player, localCharacter, localRoot)
+	if not player or player == LocalPlayer or not Players:FindFirstChild(player.Name) then
+		return nil
+	end
+	if isWhitelisted(player) then return nil end
+	local char = player.Character
+	if not char or char == localCharacter then return nil end
+
+	local humanoid = char:FindFirstChildOfClass("Humanoid")
+	local head = char:FindFirstChild("Head") or char:FindFirstChild("HumanoidRootPart")
+	local targetRoot = char:FindFirstChild("HumanoidRootPart") or head
+	if not humanoid or humanoid.Health <= 0 or not head then return nil end
+
+	if localRoot and targetRoot then
+		if (localRoot.Position - targetRoot.Position).Magnitude > aimbotMaxDistance then
+			return nil
+		end
+	end
+	if wallCheckActive and not hasLineOfSight(char, head) then return nil end
+
+	local screenPos, onScreen = Camera:WorldToViewportPoint(head.Position)
+	if not onScreen or screenPos.Z <= 0 then return nil end
+	return Vector2.new(screenPos.X, screenPos.Y)
+end
+
+local function getLockedOrClosestTarget(localCharacter)
+	local localRoot = localCharacter and localCharacter:FindFirstChild("HumanoidRootPart")
+
+	if lockedTargetPlayer then
+		local lockedPos = getPlayerAimTarget(lockedTargetPlayer, localCharacter, localRoot)
+		if lockedPos then
+			return lockedPos
+		end
+		lockedTargetPlayer = nil
+	end
+
 	local mousePos = UserInputService:GetMouseLocation()
+	local closestPlayer = nil
 	local closestPos = nil
 	local shortestDist = fovRadius
 
 	for _, player in ipairs(Players:GetPlayers()) do
-		if player ~= LocalPlayer and player.Character then
-			local char = player.Character
-			if char == localCharacter then continue end
-
-			local humanoid = char:FindFirstChildOfClass("Humanoid")
-			local head = char:FindFirstChild("Head") or char:FindFirstChild("HumanoidRootPart")
-
-			if humanoid and humanoid.Health > 0 and head then
-				if wallCheckActive and not hasLineOfSight(char, head) then
-					continue
-				end
-
-				local screenPos, onScreen = Camera:WorldToViewportPoint(head.Position)
-				if onScreen and screenPos.Z > 0 then
-					local targetVec = Vector2.new(screenPos.X, screenPos.Y)
-					local distToCursor = (targetVec - mousePos).Magnitude
-
-					if distToCursor <= shortestDist then
-						shortestDist = distToCursor
-						closestPos = targetVec
-					end
-				end
+		local screenPos = getPlayerAimTarget(player, localCharacter, localRoot)
+		if screenPos then
+			local dist = (screenPos - mousePos).Magnitude
+			if dist <= shortestDist then
+				shortestDist = dist
+				closestPlayer = player
+				closestPos = screenPos
 			end
 		end
 	end
 
+	lockedTargetPlayer = closestPlayer
 	return closestPos
-end
-
-local function cleanupHealth(player)
-	if healthConnections[player] then
-		healthConnections[player]:Disconnect()
-		healthConnections[player] = nil
-	end
-	if player and player.Character then
-		local existingGui = player.Character:FindFirstChild("CustomHealthESP")
-		if existingGui then
-			existingGui:Destroy()
-		end
-	end
 end
 
 local function cleanupHighlight(char)
 	if char then
-		local existingHighlight = char:FindFirstChild("PermanentESP")
-		if existingHighlight then
-			existingHighlight:Destroy()
+		local h = char:FindFirstChild("PermanentESP")
+		if h then h:Destroy() end
+	end
+end
+
+local function cleanupSkeleton(player)
+	local lines = skeletonDrawings[player]
+	if lines then
+		for _, ln in ipairs(lines) do
+			safeRemoveDrawing(ln)
+		end
+		skeletonDrawings[player] = nil
+	end
+end
+
+local function hideSkeleton(player)
+	local lines = skeletonDrawings[player]
+	if lines then
+		for _, ln in ipairs(lines) do
+			pcall(function() ln.Visible = false end)
 		end
 	end
 end
 
+local function cleanupPlayerVisuals(player)
+	if lockedTargetPlayer == player then
+		lockedTargetPlayer = nil
+	end
+	safeRemoveDrawing(lineDrawings[player]); lineDrawings[player] = nil
+	safeRemoveDrawing(boxDrawings[player]); boxDrawings[player] = nil
+	safeRemoveDrawing(nameDrawings[player]); nameDrawings[player] = nil
+	cleanupSkeleton(player)
+	if player and player.Character then
+		cleanupHighlight(player.Character)
+	end
+end
+
+local function cleanupAllDrawings()
+	lockedTargetPlayer = nil
+	local seen = {}
+	for player in pairs(lineDrawings) do seen[player] = true end
+	for player in pairs(boxDrawings) do seen[player] = true end
+	for player in pairs(nameDrawings) do seen[player] = true end
+	for player in pairs(skeletonDrawings) do seen[player] = true end
+	for _, plr in ipairs(Players:GetPlayers()) do seen[plr] = true end
+	for player in pairs(seen) do
+		cleanupPlayerVisuals(player)
+	end
+end
+
+local function ensureSkeletonLines(player, count)
+	local lines = skeletonDrawings[player]
+	if not lines then
+		lines = {}
+		skeletonDrawings[player] = lines
+	end
+	for i = 1, count do
+		if not lines[i] then
+			lines[i] = safeDrawing("Line", {
+				Visible = false,
+				Thickness = SKELETON_THICKNESS,
+				Transparency = SKELETON_TRANSPARENCY
+			})
+		end
+	end
+	for i = count + 1, #lines do
+		safeRemoveDrawing(lines[i])
+		lines[i] = nil
+	end
+	return lines
+end
+
+local function resolveBonePart(char, boneName)
+	local direct = char:FindFirstChild(boneName)
+	if direct and direct:IsA("BasePart") then
+		return direct
+	end
+	if boneName == "UpperTorso" or boneName == "LowerTorso" then
+		local torso = char:FindFirstChild("Torso")
+		if torso and torso:IsA("BasePart") then return torso end
+	end
+	return nil
+end
+
+local function renderSkeleton(player, char, humanoid, color)
+	local isR6 = (humanoid and humanoid.RigType == Enum.HumanoidRigType.R6)
+		or (char:FindFirstChild("Torso") ~= nil and char:FindFirstChild("UpperTorso") == nil)
+	local bones = isR6 and R6_BONES or R15_BONES
+	local lines = ensureSkeletonLines(player, #bones)
+	local vp = Camera.ViewportSize
+
+	for i, bone in ipairs(bones) do
+		local ln = lines[i]
+		if ln then
+			local p0 = resolveBonePart(char, bone[1])
+			local p1 = resolveBonePart(char, bone[2])
+			local visible = false
+
+			if p0 and p1 then
+				local pos0 = Camera:WorldToViewportPoint(p0.Position)
+				local pos1 = Camera:WorldToViewportPoint(p1.Position)
+				if pos0.Z > 0 and pos1.Z > 0 then
+					local x0 = math.clamp(pos0.X, -200, vp.X + 200)
+					local y0 = math.clamp(pos0.Y, -200, vp.Y + 200)
+					local x1 = math.clamp(pos1.X, -200, vp.X + 200)
+					local y1 = math.clamp(pos1.Y, -200, vp.Y + 200)
+					pcall(function()
+						ln.From = Vector2.new(x0, y0)
+						ln.To = Vector2.new(x1, y1)
+						ln.Color = color
+						ln.Transparency = SKELETON_TRANSPARENCY
+						ln.Thickness = SKELETON_THICKNESS
+						ln.Visible = true
+					end)
+					visible = true
+				end
+			end
+
+			if not visible then
+				pcall(function() ln.Visible = false end)
+			end
+		end
+	end
+end
+
+local function getCharacterBoxBounds(char, humanoid, rootPart, head)
+	local anchor = rootPart or head
+	if not anchor then return nil end
+
+	local hipHeight = (humanoid and humanoid.HipHeight > 0) and humanoid.HipHeight or 2
+	local headTopWorld = head
+		and (head.Position + Vector3.new(0, (head.Size.Y * 0.5) + 0.45, 0))
+		or (anchor.Position + Vector3.new(0, hipHeight + 1.5, 0))
+	local feetWorld = anchor.Position - Vector3.new(0, hipHeight + 1.05, 0)
+
+	local topScreen, topOn = Camera:WorldToViewportPoint(headTopWorld)
+	local bottomScreen, bottomOn = Camera:WorldToViewportPoint(feetWorld)
+	if topScreen.Z <= 0 and bottomScreen.Z <= 0 then
+		return nil
+	end
+	if not (topOn or bottomOn) then
+		return nil
+	end
+
+	local rootScreen = Camera:WorldToViewportPoint(anchor.Position)
+	local centerX = (topScreen.Z > 0 and bottomScreen.Z > 0)
+		and ((topScreen.X + bottomScreen.X) * 0.5)
+		or rootScreen.X
+
+	local topY = (topScreen.Z > 0) and topScreen.Y or (bottomScreen.Y - 40)
+	local bottomY = (bottomScreen.Z > 0) and bottomScreen.Y or (topScreen.Y + 40)
+	if bottomY < topY then
+		topY, bottomY = bottomY, topY
+	end
+
+	local height = math.clamp(bottomY - topY, 12, 600)
+	local width = math.clamp(height * 0.58, 8, 360)
+	local leftX = centerX - (width * 0.5)
+
+	return leftX, topY, width, height, centerX
+end
+
 local function updateFeatures()
 	Camera = workspace.CurrentCamera
+	if not Camera then return end
+
 	local activePlayers = {}
 	local localCharacter = LocalPlayer.Character
 	local localRoot = localCharacter and localCharacter:FindFirstChild("HumanoidRootPart")
-
-	if localCharacter then
-		raycastParams.FilterDescendantsInstances = {localCharacter}
-	else
-		raycastParams.FilterDescendantsInstances = {}
-	end
+	raycastParams.FilterDescendantsInstances = localCharacter and {localCharacter} or {}
 
 	local playersWithLinesCount = 0
 
 	for _, player in ipairs(Players:GetPlayers()) do
-		if player ~= LocalPlayer and player.Character then
-			local char = player.Character
-			local humanoid = char:FindFirstChildOfClass("Humanoid")
-			local rootPart = char:FindFirstChild("HumanoidRootPart")
-			local head = char:FindFirstChild("Head")
+		if player == LocalPlayer or isWhitelisted(player) then
+			cleanupPlayerVisuals(player)
+			continue
+		end
 
-			local inRange = false
-			if localRoot and rootPart then
-				if (localRoot.Position - rootPart.Position).Magnitude <= MAX_DISTANCE then
-					inRange = true
-				end
+		local char = player.Character
+		if not char then
+			cleanupPlayerVisuals(player)
+			continue
+		end
+
+		local humanoid = char:FindFirstChildOfClass("Humanoid")
+		local rootPart = char:FindFirstChild("HumanoidRootPart")
+		local head = char:FindFirstChild("Head")
+
+		local dist = (localRoot and rootPart) and (localRoot.Position - rootPart.Position).Magnitude or math.huge
+		local inRange = dist <= espMaxDistance
+		local isAlive = (humanoid ~= nil) and (humanoid.Health > 0) and inRange
+		activePlayers[player] = true
+
+		local isBehindWall = (head and isAlive) and (not hasLineOfSight(char, head)) or false
+		local accentColor = isBehindWall and Color3.fromRGB(0, 255, 0) or Color3.fromRGB(255, 0, 0)
+		local skeletonColor = isBehindWall and Color3.fromRGB(120, 255, 160) or Color3.fromRGB(255, 120, 185)
+
+		-- 1. ESP Highlight
+		local highlight = char:FindFirstChild("PermanentESP")
+		if espActive and isAlive then
+			if not highlight then
+				highlight = Instance.new("Highlight")
+				highlight.Name = "PermanentESP"
+				highlight.OutlineColor = Color3.fromRGB(255, 255, 255)
+				highlight.OutlineTransparency = 0
+				highlight.Parent = char
 			end
+			highlight.FillColor = accentColor
+			highlight.FillTransparency = isBehindWall and 0.5 or 0.4
+		elseif highlight then
+			highlight:Destroy()
+		end
 
-			local isAlive = (humanoid ~= nil) and (humanoid.Health > 0) and inRange
-			activePlayers[player] = true
+		local leftX, topY, boxW, boxH, centerX
+		if (boxActive or namesActive) and isAlive then
+			leftX, topY, boxW, boxH, centerX = getCharacterBoxBounds(char, humanoid, rootPart, head)
+		end
 
-			local isBehindWall = false
-			if head and Camera and isAlive then
-				isBehindWall = not hasLineOfSight(char, head)
+		-- 2. Box 2D (envolviendo al personaje completo de pies a cabeza)
+		if boxActive and isAlive and leftX then
+			if not boxDrawings[player] then
+				boxDrawings[player] = safeDrawing("Square", {
+					Visible = false,
+					Thickness = 1,
+					Filled = false
+				})
 			end
-
-			-- 1. ESP
-			local highlight = char:FindFirstChild("PermanentESP")
-			if espActive and isAlive then
-				if not highlight then
-					highlight = Instance.new("Highlight")
-					highlight.Name = "PermanentESP"
-					highlight.Adornee = char
-					highlight.OutlineColor = Color3.fromRGB(255, 255, 255)
-					highlight.OutlineTransparency = 0
-					highlight.Parent = char
-				end
-
-				if isBehindWall then
-					highlight.FillColor = Color3.fromRGB(0, 255, 0)
-					highlight.FillTransparency = 0.5
-				else
-					highlight.FillColor = Color3.fromRGB(255, 0, 0)
-					highlight.FillTransparency = 0.4
-				end
-			else
-				if highlight then highlight:Destroy() end
+			local sq = boxDrawings[player]
+			if sq then
+				sq.Thickness = 1
+				sq.Size = Vector2.new(boxW, boxH)
+				sq.Position = Vector2.new(leftX, topY)
+				sq.Color = accentColor
+				sq.Visible = true
 			end
+		elseif boxDrawings[player] then
+			boxDrawings[player].Visible = false
+		end
 
-			-- 2. Health
-			local bbGui = char:FindFirstChild("CustomHealthESP")
-			if healthActive and isAlive then
-				if not bbGui and rootPart and humanoid then
-					bbGui = Instance.new("BillboardGui")
-					bbGui.Name = "CustomHealthESP"
-					bbGui.Size = UDim2.new(0, 10, 4.5, 0)
-					bbGui.StudsOffset = Vector3.new(2.2, 0, 0)
-					bbGui.AlwaysOnTop = true
-					bbGui.Adornee = rootPart
-
-					local bgBar = Instance.new("Frame")
-					bgBar.Size = UDim2.new(0.5, 0, 1, 0)
-					bgBar.Position = UDim2.new(0.25, 0, 0, 0)
-					bgBar.BackgroundColor3 = Color3.fromRGB(20, 20, 20)
-					bgBar.BorderSizePixel = 0
-					bgBar.Parent = bbGui
-
-					local fillBar = Instance.new("Frame")
-					fillBar.Name = "Fill"
-					local initPercent = (humanoid.MaxHealth > 0) and math.clamp(humanoid.Health / humanoid.MaxHealth, 0, 1) or 0
-					fillBar.Size = UDim2.new(1, 0, initPercent, 0)
-					fillBar.Position = UDim2.new(0, 0, 0, 0)
-					fillBar.BackgroundColor3 = Color3.fromRGB(50, 255, 100)
-					fillBar.BorderSizePixel = 0
-					fillBar.Parent = bgBar
-
-					local function updateHealthState()
-						if fillBar and humanoid and humanoid.MaxHealth > 0 then
-							local healthPercent = math.clamp(humanoid.Health / humanoid.MaxHealth, 0, 1)
-							fillBar.Size = UDim2.new(1, 0, healthPercent, 0)
-							fillBar.BackgroundColor3 = Color3.fromRGB(
-								math.clamp(255 * (1 - healthPercent) * 2, 0, 255),
-								math.clamp(255 * healthPercent * 2, 0, 255),
-								50
-							)
-						end
-					end
-
-					updateHealthState()
-					if healthConnections[player] then
-						healthConnections[player]:Disconnect()
-					end
-					healthConnections[player] = humanoid.HealthChanged:Connect(updateHealthState)
-					bbGui.Parent = char
-				end
-			else
-				cleanupHealth(player)
+		-- 3. Names + Distancia
+		if namesActive and isAlive and centerX then
+			if not nameDrawings[player] then
+				nameDrawings[player] = safeDrawing("Text", {
+					Visible = false,
+					Center = true,
+					Outline = true,
+					Size = 10,
+					Color = Color3.fromRGB(255, 255, 255)
+				})
 			end
-
-			-- 3. Lines
-			if linesActive and isAlive and head and Camera then
-				local headPos, onScreen = Camera:WorldToViewportPoint(head.Position)
-
-				if not drawings[player] then
-					local line = Drawing.new("Line")
-					line.Visible = false
-					line.Thickness = 1.5
-					drawings[player] = line
+			local txt = nameDrawings[player]
+			if txt then
+				local baseName = (player.DisplayName ~= "" and player.DisplayName) or player.Name
+				if #baseName > 10 then
+					baseName = string.sub(baseName, 1, 10)
 				end
-
-				local line = drawings[player]
-				if onScreen and headPos.Z > 0 then
-					line.From = Vector2.new(Camera.ViewportSize.X / 2, 0)
-					line.To = Vector2.new(headPos.X, headPos.Y)
-
-					if isBehindWall then
-						line.Color = Color3.fromRGB(0, 255, 0)
-					else
-						line.Color = Color3.fromRGB(255, 0, 0)
-					end
-
-					line.Visible = true
-					playersWithLinesCount = playersWithLinesCount + 1
-				else
-					line.Visible = false
-				end
-			else
-				if drawings[player] then
-					drawings[player].Visible = false
-				end
+				local distText = (dist < math.huge) and string.format(" (%dm)", math.floor(dist + 0.5)) or ""
+				txt.Text = baseName .. distText
+				txt.Size = 10
+				txt.Position = Vector2.new(centerX, topY - 12)
+				txt.Color = isBehindWall and Color3.fromRGB(160, 255, 175) or Color3.fromRGB(255, 220, 235)
+				txt.Visible = true
 			end
+		elseif nameDrawings[player] then
+			nameDrawings[player].Visible = false
+		end
+
+		-- 4. Lines
+		if linesActive and isAlive and head then
+			local headPos, onScreen = Camera:WorldToViewportPoint(head.Position)
+			if not lineDrawings[player] then
+				lineDrawings[player] = safeDrawing("Line", { Visible = false, Thickness = 1.5 })
+			end
+			local line = lineDrawings[player]
+			if line and onScreen and headPos.Z > 0 then
+				line.From = Vector2.new(Camera.ViewportSize.X / 2, 0)
+				line.To = Vector2.new(headPos.X, headPos.Y)
+				line.Color = accentColor
+				line.Visible = true
+				playersWithLinesCount += 1
+			elseif line then
+				line.Visible = false
+			end
+		elseif lineDrawings[player] then
+			lineDrawings[player].Visible = false
+		end
+
+		-- 5. Skeleton (fino y fijo al personaje)
+		if skeletonActive and isAlive then
+			renderSkeleton(player, char, humanoid, skeletonColor)
+		else
+			hideSkeleton(player)
 		end
 	end
 
-	-- 4. Cursor Aimbot + FOV Circle + Wall Check
-	if aimbotActive then
-		local mousePos = UserInputService:GetMouseLocation()
-		fovCircle.Position = mousePos
+	-- 6. Aimbot + FOV (fijo mientras se mantenga presionada la tecla)
+	if aimbotActive and fovCircle then
+		fovCircle.Position = UserInputService:GetMouseLocation()
 		fovCircle.Radius = fovRadius
 		fovCircle.Transparency = 1 - fovTransparency
 		fovCircle.Visible = showFovActive and (fovTransparency < 1.00)
-
 		if isAimClickHeld() then
-			local targetPos = getClosestTargetInFov(localCharacter)
-			if targetPos then
-				moveCursorToward(targetPos, smoothness)
-			end
+			local targetPos = getLockedOrClosestTarget(localCharacter)
+			if targetPos then moveCursorToward(targetPos, smoothness) end
+		else
+			lockedTargetPlayer = nil
 		end
 	else
-		fovCircle.Visible = false
+		lockedTargetPlayer = nil
+		if fovCircle then fovCircle.Visible = false end
 	end
 
+	topIndicatorFrame.Visible = linesActive
 	if linesActive then
-		topIndicatorFrame.Visible = true
 		countLabel.Text = tostring(playersWithLinesCount)
-	else
-		topIndicatorFrame.Visible = false
 	end
 
-	for player, line in pairs(drawings) do
+	for player in pairs(lineDrawings) do
 		if not activePlayers[player] or not Players:FindFirstChild(player.Name) then
-			if line then line:Remove() end
-			drawings[player] = nil
-			cleanupHealth(player)
+			cleanupPlayerVisuals(player)
+		end
+	end
+	for player in pairs(skeletonDrawings) do
+		if not activePlayers[player] or not Players:FindFirstChild(player.Name) then
+			cleanupPlayerVisuals(player)
 		end
 	end
 end
 
 local function checkConnection()
-	if espActive or linesActive or healthActive or aimbotActive then
+	if espActive or boxActive or namesActive or linesActive or skeletonActive or aimbotActive then
 		if not connection then
 			connection = RunService.RenderStepped:Connect(updateFeatures)
 		end
@@ -1206,21 +1286,10 @@ local function checkConnection()
 		if connection then
 			connection:Disconnect()
 			connection = nil
-			topIndicatorFrame.Visible = false
-			fovCircle.Visible = false
-			for _, line in pairs(drawings) do
-				if line then line:Remove() end
-			end
-			drawings = {}
-			for player in pairs(healthConnections) do
-				cleanupHealth(player)
-			end
-			for _, plr in ipairs(Players:GetPlayers()) do
-				if plr.Character then
-					cleanupHighlight(plr.Character)
-				end
-			end
 		end
+		topIndicatorFrame.Visible = false
+		if fovCircle then fovCircle.Visible = false end
+		cleanupAllDrawings()
 	end
 end
 
@@ -1231,117 +1300,67 @@ local function setSwitchVisual(btn, circle, row, stroke, label, active)
 	TweenService:Create(circle, TweenInfo.new(0.2, Enum.EasingStyle.Back, Enum.EasingDirection.Out), {
 		Position = active and UDim2.new(1, -19, 0.5, -8) or UDim2.new(0, 3, 0.5, -8)
 	}):Play()
-	if row then
-		TweenService:Create(row, TweenInfo.new(0.2), {
-			BackgroundColor3 = active and Color3.fromRGB(27, 22, 34) or Color3.fromRGB(22, 22, 28)
-		}):Play()
-	end
-	if stroke then
-		TweenService:Create(stroke, TweenInfo.new(0.2), {
-			Color = active and Color3.fromRGB(210, 30, 140) or Color3.fromRGB(65, 55, 80),
-			Transparency = active and 0.55 or 0.85
-		}):Play()
-	end
-	if label then
-		TweenService:Create(label, TweenInfo.new(0.2), {
-			TextColor3 = active and Color3.fromRGB(255, 255, 255) or Color3.fromRGB(220, 220, 230)
-		}):Play()
-	end
+	if row then TweenService:Create(row, TweenInfo.new(0.2), { BackgroundColor3 = active and Color3.fromRGB(27, 22, 34) or Color3.fromRGB(22, 22, 28) }):Play() end
+	if stroke then TweenService:Create(stroke, TweenInfo.new(0.2), { Color = active and Color3.fromRGB(210, 30, 140) or Color3.fromRGB(65, 55, 80), Transparency = active and 0.55 or 0.85 }):Play() end
+	if label then TweenService:Create(label, TweenInfo.new(0.2), { TextColor3 = active and Color3.fromRGB(255, 255, 255) or Color3.fromRGB(220, 220, 230) }):Play() end
 end
 
-local function applyEspState(state)
-	espActive = (state == true)
-	setSwitchVisual(espToggle, espCircle, espRow, espStroke, espLabel, espActive)
-	if not espActive then
-		for _, plr in ipairs(Players:GetPlayers()) do
-			if plr.Character then
-				cleanupHighlight(plr.Character)
-			end
-		end
-	end
-	checkConnection()
-end
-
-local function applyLinesState(state)
-	linesActive = (state == true)
-	setSwitchVisual(linesToggle, linesCircle, linesRow, linesStroke, linesLabel, linesActive)
-	if not linesActive then
-		topIndicatorFrame.Visible = false
-		for _, line in pairs(drawings) do
-			if line then line.Visible = false end
-		end
-	end
-	checkConnection()
-end
-
-local function applyHealthState(state)
-	healthActive = (state == true)
-	setSwitchVisual(healthToggle, healthCircle, healthRow, healthStroke, healthLabel, healthActive)
-	if not healthActive then
-		for player in pairs(healthConnections) do
-			cleanupHealth(player)
-		end
-	end
-	checkConnection()
-end
-
-local function applyAimbotState(state)
-	aimbotActive = (state == true)
+local function applyEspState(s) espActive = (s == true); setSwitchVisual(espToggle, espCircle, espRow, espStroke, espLabel, espActive); checkConnection() end
+local function applyBoxState(s) boxActive = (s == true); setSwitchVisual(boxToggle, boxCircle, boxRow, boxStroke, boxLabel, boxActive); checkConnection() end
+local function applyNamesState(s) namesActive = (s == true); setSwitchVisual(namesToggle, namesCircle, namesRow, namesStroke, namesLabel, namesActive); checkConnection() end
+local function applyLinesState(s) linesActive = (s == true); setSwitchVisual(linesToggle, linesCircle, linesRow, linesStroke, linesLabel, linesActive); checkConnection() end
+local function applySkeletonState(s) skeletonActive = (s == true); setSwitchVisual(skeletonToggle, skeletonCircle, skeletonRow, skeletonStroke, skeletonLabel, skeletonActive); checkConnection() end
+local function applyAimbotState(s)
+	aimbotActive = (s == true)
+	if not aimbotActive then lockedTargetPlayer = nil end
 	setSwitchVisual(aimbotToggle, aimbotCircle, aimbotRow, aimbotStroke, aimbotLabel, aimbotActive)
-	if not aimbotActive then
-		fovCircle.Visible = false
-	end
 	checkConnection()
 end
-
-local function applyWallCheckState(state)
-	wallCheckActive = (state == true)
-	setSwitchVisual(wallCheckToggle, wallCheckCircle, wallRow, wallStroke, wallLabel, wallCheckActive)
-end
-
-local function applyFovState(state)
-	showFovActive = (state == true)
-	setSwitchVisual(fovToggle, fovCircleToggle, fovRow, fovStroke, fovLabel, showFovActive)
-	fovCircle.Visible = aimbotActive and showFovActive and (fovTransparency < 1.00)
-end
+local function applyWallCheckState(s) wallCheckActive = (s == true); setSwitchVisual(wallCheckToggle, wallCheckCircle, wallRow, wallStroke, wallLabel, wallCheckActive) end
+local function applyFovState(s) showFovActive = (s == true); setSwitchVisual(fovToggle, fovCircleToggle, fovRow, fovStroke, fovLabel, showFovActive) end
 
 local function enforceAllFeaturesOffOnStart()
-	applyEspState(false)
-	applyLinesState(false)
-	applyHealthState(false)
-	applyWallCheckState(false)
-	applyFovState(false)
-	applyAimbotState(false)
-	fovCircle.Visible = false
-	topIndicatorFrame.Visible = false
+	applyEspState(false); applyBoxState(false); applyNamesState(false); applyLinesState(false); applySkeletonState(false)
+	applyWallCheckState(false); applyFovState(false); applyAimbotState(false)
 end
 
 toggleActions.esp = function() applyEspState(not espActive) end
+toggleActions.box = function() applyBoxState(not boxActive) end
+toggleActions.names = function() applyNamesState(not namesActive) end
 toggleActions.lines = function() applyLinesState(not linesActive) end
-toggleActions.health = function() applyHealthState(not healthActive) end
+toggleActions.skeleton = function() applySkeletonState(not skeletonActive) end
 toggleActions.aimbot = function() applyAimbotState(not aimbotActive) end
 toggleActions.wallCheck = function() applyWallCheckState(not wallCheckActive) end
 toggleActions.fov = function() applyFovState(not showFovActive) end
 
 espToggle.MouseButton1Click:Connect(toggleActions.esp)
+boxToggle.MouseButton1Click:Connect(toggleActions.box)
+namesToggle.MouseButton1Click:Connect(toggleActions.names)
 linesToggle.MouseButton1Click:Connect(toggleActions.lines)
-healthToggle.MouseButton1Click:Connect(toggleActions.health)
+skeletonToggle.MouseButton1Click:Connect(toggleActions.skeleton)
 aimbotToggle.MouseButton1Click:Connect(toggleActions.aimbot)
 wallCheckToggle.MouseButton1Click:Connect(toggleActions.wallCheck)
 fovToggle.MouseButton1Click:Connect(toggleActions.fov)
 
 enforceAllFeaturesOffOnStart()
 
+local function hookPlayer(player)
+	if charConnections[player] then charConnections[player]:Disconnect() end
+	charConnections[player] = player.CharacterRemoving:Connect(function(char)
+		if lockedTargetPlayer == player then lockedTargetPlayer = nil end
+		cleanupHighlight(char)
+		hideSkeleton(player)
+	end)
+end
+for _, plr in ipairs(Players:GetPlayers()) do hookPlayer(plr) end
+Players.PlayerAdded:Connect(hookPlayer)
 Players.PlayerRemoving:Connect(function(player)
-	if drawings[player] then
-		drawings[player]:Remove()
-		drawings[player] = nil
-	end
-	cleanupHealth(player)
+	cleanupPlayerVisuals(player)
+	if charConnections[player] then charConnections[player]:Disconnect(); charConnections[player] = nil end
 end)
 
 -- ==========================================
--- 4.1 APARTADO SETTING: LOAD / SAVE / RESET CONFIG (EXCLUSIVA POR USUARIO Y PERSISTENTE) + PERFIL
+-- 4.1 SETTING: SAVE / LOAD / RESET + WHITELIST + PERFIL
 -- ==========================================
 local savedConfigMemory = nil
 
@@ -1360,7 +1379,7 @@ local configStatusLabel = Instance.new("TextLabel")
 configStatusLabel.Size = UDim2.new(1, -40, 0, 18)
 configStatusLabel.Position = UDim2.new(0, 20, 0, 38)
 configStatusLabel.BackgroundTransparency = 1
-configStatusLabel.Text = "Estado: Listo (Exclusiva para User ID " .. tostring(LocalPlayer.UserId) .. ")"
+configStatusLabel.Text = "Estado: Listo (User ID " .. tostring(LocalPlayer.UserId) .. ")"
 configStatusLabel.TextColor3 = Color3.fromRGB(150, 150, 175)
 configStatusLabel.Font = Enum.Font.Gotham
 configStatusLabel.TextSize = 11
@@ -1376,29 +1395,13 @@ local function createConfigActionButton(text, posX, accentColor)
 	btn.TextColor3 = Color3.fromRGB(240, 240, 250)
 	btn.Font = Enum.Font.GothamBold
 	btn.TextSize = 12
-	btn.AutoButtonColor = false
 	btn.BorderSizePixel = 0
 	btn.Parent = settingTabFrame
-
-	local corner = Instance.new("UICorner")
-	corner.CornerRadius = UDim.new(0, 6)
-	corner.Parent = btn
-
-	local stroke = Instance.new("UIStroke")
+	Instance.new("UICorner", btn).CornerRadius = UDim.new(0, 6)
+	local stroke = Instance.new("UIStroke", btn)
 	stroke.Color = accentColor
 	stroke.Thickness = 1
 	stroke.Transparency = 0.45
-	stroke.Parent = btn
-
-	btn.MouseEnter:Connect(function()
-		TweenService:Create(btn, TweenInfo.new(0.14), { BackgroundColor3 = Color3.fromRGB(38, 28, 46) }):Play()
-		TweenService:Create(stroke, TweenInfo.new(0.14), { Transparency = 0.1 }):Play()
-	end)
-	btn.MouseLeave:Connect(function()
-		TweenService:Create(btn, TweenInfo.new(0.14), { BackgroundColor3 = Color3.fromRGB(26, 26, 34) }):Play()
-		TweenService:Create(stroke, TweenInfo.new(0.14), { Transparency = 0.45 }):Play()
-	end)
-
 	return btn
 end
 
@@ -1406,246 +1409,274 @@ local loadConfigBtn = createConfigActionButton("Load config", 20, Color3.fromRGB
 local saveConfigBtn = createConfigActionButton("Save config", 147, Color3.fromRGB(210, 30, 140))
 local resetConfigBtn = createConfigActionButton("Reset config", 274, Color3.fromRGB(235, 80, 95))
 
-local function cloneConfigTable(cfg)
-	local bindsCopy = {}
-	if type(cfg.keybinds) == "table" then
-		for k, v in pairs(cfg.keybinds) do
-			bindsCopy[k] = v
+-- Whitelist UI
+local friendsToggle, friendsCircle, friendsRow, friendsStroke, friendsLabel = createToggleRow(settingTabFrame, "Whitelist Amigos", 116, nil, 38)
+
+local wlInput = Instance.new("TextBox")
+wlInput.Size = UDim2.new(1, -154, 0, 34)
+wlInput.Position = UDim2.new(0, 20, 0, 164)
+wlInput.BackgroundColor3 = Color3.fromRGB(26, 26, 34)
+wlInput.PlaceholderText = "UserId o nombre para whitelist"
+wlInput.Text = ""
+wlInput.TextColor3 = Color3.fromRGB(255, 255, 255)
+wlInput.PlaceholderColor3 = Color3.fromRGB(120, 120, 140)
+wlInput.Font = Enum.Font.Gotham
+wlInput.TextSize = 12
+wlInput.ClearTextOnFocus = false
+wlInput.Parent = settingTabFrame
+Instance.new("UICorner", wlInput).CornerRadius = UDim.new(0, 6)
+
+local wlAddBtn = Instance.new("TextButton")
+wlAddBtn.Size = UDim2.new(0, 104, 0, 34)
+wlAddBtn.Position = UDim2.new(1, -124, 0, 164)
+wlAddBtn.BackgroundColor3 = Color3.fromRGB(190, 20, 120)
+wlAddBtn.Text = "+ Agregar"
+wlAddBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
+wlAddBtn.Font = Enum.Font.GothamBold
+wlAddBtn.TextSize = 12
+wlAddBtn.Parent = settingTabFrame
+Instance.new("UICorner", wlAddBtn).CornerRadius = UDim.new(0, 6)
+
+local wlListLabel = Instance.new("TextLabel")
+wlListLabel.Size = UDim2.new(1, -40, 0, 64)
+wlListLabel.Position = UDim2.new(0, 20, 0, 206)
+wlListLabel.BackgroundColor3 = Color3.fromRGB(20, 20, 26)
+wlListLabel.Text = "Whitelist manual: vacía"
+wlListLabel.TextColor3 = Color3.fromRGB(185, 185, 205)
+wlListLabel.Font = Enum.Font.Gotham
+wlListLabel.TextSize = 11
+wlListLabel.TextWrapped = true
+wlListLabel.TextXAlignment = Enum.TextXAlignment.Left
+wlListLabel.TextYAlignment = Enum.TextYAlignment.Top
+wlListLabel.Parent = settingTabFrame
+Instance.new("UICorner", wlListLabel).CornerRadius = UDim.new(0, 6)
+
+local function refreshWhitelistLabel()
+	local parts = {}
+	for uid in pairs(whitelistUserIds) do
+		table.insert(parts, tostring(uid))
+	end
+	wlListLabel.Text = #parts > 0 and ("  Whitelist manual: " .. table.concat(parts, ", ")) or "  Whitelist manual: vacía (escribe un ID/nombre para agregar o quitar)"
+end
+refreshWhitelistLabel()
+
+local function setFriendsWhitelist(state)
+	whitelistFriends = (state == true)
+	setSwitchVisual(friendsToggle, friendsCircle, friendsRow, friendsStroke, friendsLabel, whitelistFriends)
+end
+setFriendsWhitelist(true)
+
+friendsToggle.MouseButton1Click:Connect(function()
+	setFriendsWhitelist(not whitelistFriends)
+end)
+
+wlAddBtn.MouseButton1Click:Connect(function()
+	local raw = (wlInput.Text or ""):match("^%s*(.-)%s*$")
+	if raw == "" then return end
+	local targetId = tonumber(raw)
+	if not targetId then
+		for _, plr in ipairs(Players:GetPlayers()) do
+			if plr.Name:lower() == raw:lower() or plr.DisplayName:lower() == raw:lower() then
+				targetId = plr.UserId
+				break
+			end
+		end
+		if not targetId then
+			pcall(function() targetId = Players:GetUserIdFromNameAsync(raw) end)
 		end
 	end
-	return {
-		ownerUserId = tonumber(cfg.ownerUserId) or LocalPlayer.UserId,
-		ownerDeviceId = tostring(cfg.ownerDeviceId or deviceID),
-		espActive = cfg.espActive == true,
-		linesActive = cfg.linesActive == true,
-		healthActive = cfg.healthActive == true,
-		aimbotActive = cfg.aimbotActive == true,
-		wallCheckActive = cfg.wallCheckActive == true,
-		showFovActive = cfg.showFovActive == true,
-		fovRadius = type(cfg.fovRadius) == "number" and math.clamp(cfg.fovRadius, 20, 600) or 120,
-		fovTransparency = type(cfg.fovTransparency) == "number" and math.clamp(cfg.fovTransparency, 0.00, 1.00) or 0.00,
-		smoothness = type(cfg.smoothness) == "number" and math.clamp(cfg.smoothness, 0.05, 1.00) or 0.20,
-		selectedClickMode = type(cfg.selectedClickMode) == "string" and cfg.selectedClickMode or "Click Derecho",
-		keybinds = bindsCopy
-	}
+	if targetId then
+		if whitelistUserIds[targetId] then
+			whitelistUserIds[targetId] = nil
+			configStatusLabel.Text = "Estado: Removido de whitelist (" .. tostring(targetId) .. ")"
+		else
+			whitelistUserIds[targetId] = true
+			configStatusLabel.Text = "Estado: Agregado a whitelist (" .. tostring(targetId) .. ")"
+		end
+		wlInput.Text = ""
+		refreshWhitelistLabel()
+	else
+		configStatusLabel.Text = "Estado: No se encontró el usuario"
+	end
+end)
+
+-- Persistencia en disco
+local function ensureFolder()
+	if type(makefolder) == "function" and type(isfolder) == "function" then
+		pcall(function()
+			if not isfolder(CONFIG_FOLDER) then makefolder(CONFIG_FOLDER) end
+		end)
+	end
 end
 
 local function serializeCurrentConfig()
 	local bindsSerialized = {}
-	for k, kc in pairs(keybinds) do
-		bindsSerialized[k] = kc and kc.Name or nil
-	end
+	for k, kc in pairs(keybinds) do bindsSerialized[k] = kc and kc.Name or nil end
+	local wlSerialized = {}
+	for uid in pairs(whitelistUserIds) do table.insert(wlSerialized, uid) end
 
 	return {
 		ownerUserId = LocalPlayer.UserId,
 		ownerDeviceId = tostring(deviceID),
 		espActive = espActive,
+		boxActive = boxActive,
+		namesActive = namesActive,
 		linesActive = linesActive,
-		healthActive = healthActive,
+		skeletonActive = skeletonActive,
+		espMaxDistance = espMaxDistance,
 		aimbotActive = aimbotActive,
 		wallCheckActive = wallCheckActive,
 		showFovActive = showFovActive,
 		fovRadius = fovRadius,
 		fovTransparency = fovTransparency,
 		smoothness = smoothness,
+		aimbotMaxDistance = aimbotMaxDistance,
 		selectedClickMode = selectedClickMode,
+		whitelistFriends = whitelistFriends,
+		whitelistUserIds = wlSerialized,
 		keybinds = bindsSerialized
 	}
 end
 
-local function isConfigOwnedByCurrentUser(cfg)
-	if type(cfg) ~= "table" then return false end
-	return tonumber(cfg.ownerUserId) == LocalPlayer.UserId
+local function writeConfigToDisk(cfg)
+	if type(writefile) ~= "function" then return false end
+	ensureFolder()
+	local okEncode, encoded = pcall(function() return HttpService:JSONEncode(cfg) end)
+	if not okEncode then return false end
+	return pcall(function() writefile(CONFIG_FILE_NAME, encoded) end)
+end
+
+local function readConfigFromDisk()
+	if type(isfile) ~= "function" or type(readfile) ~= "function" then return nil, false end
+	local okExists, exists = pcall(function() return isfile(CONFIG_FILE_NAME) end)
+	if not okExists or not exists then return nil, false end
+	local okRead, raw = pcall(function() return readfile(CONFIG_FILE_NAME) end)
+	if not okRead or type(raw) ~= "string" or raw == "" then return nil, false end
+	local okDecode, decoded = pcall(function() return HttpService:JSONDecode(raw) end)
+	if not okDecode or type(decoded) ~= "table" then return nil, false end
+	return decoded, true
+end
+
+local function deleteConfigFromDisk()
+	if type(isfile) == "function" and type(delfile) == "function" then
+		pcall(function()
+			if isfile(CONFIG_FILE_NAME) then delfile(CONFIG_FILE_NAME) end
+		end)
+	end
 end
 
 local function applyConfigData(cfg)
 	if type(cfg) ~= "table" then return end
+	if tonumber(cfg.ownerUserId) ~= LocalPlayer.UserId then return end
 
 	listeningBindId = nil
+	espMaxDistance = math.clamp(tonumber(cfg.espMaxDistance) or 5000, DISTANCE_MIN, DISTANCE_MAX)
+	espDistValueLabel.Text = tostring(espMaxDistance)
 
-	if type(cfg.fovRadius) == "number" then
-		fovRadius = math.clamp(cfg.fovRadius, 20, 600)
-		fovValueLabel.Text = tostring(fovRadius)
-	end
+	aimbotMaxDistance = math.clamp(tonumber(cfg.aimbotMaxDistance) or 2500, DISTANCE_MIN, DISTANCE_MAX)
+	aimbotDistValueLabel.Text = tostring(aimbotMaxDistance)
 
-	if type(cfg.fovTransparency) == "number" then
-		fovTransparency = math.clamp(cfg.fovTransparency, 0.00, 1.00)
-		fovTransparencyValueLabel.Text = string.format("%.2f", fovTransparency)
-		fovCircle.Transparency = 1 - fovTransparency
-	end
+	fovRadius = math.clamp(tonumber(cfg.fovRadius) or 120, 20, 600)
+	fovValueLabel.Text = tostring(fovRadius)
 
-	if type(cfg.smoothness) == "number" then
-		smoothness = math.clamp(cfg.smoothness, 0.05, 1.00)
-		smoothnessValueLabel.Text = string.format("%.2f", smoothness)
-	end
+	fovTransparency = math.clamp(tonumber(cfg.fovTransparency) or 0.00, 0.00, 1.00)
+	fovTransparencyValueLabel.Text = string.format("%.2f", fovTransparency)
 
-	if type(cfg.selectedClickMode) == "string" then
-		setClickModeOption(cfg.selectedClickMode)
+	smoothness = math.clamp(tonumber(cfg.smoothness) or 0.20, 0.05, 1.00)
+	smoothnessValueLabel.Text = string.format("%.2f", smoothness)
+
+	if type(cfg.selectedClickMode) == "string" then setClickModeOption(cfg.selectedClickMode) end
+	setFriendsWhitelist(cfg.whitelistFriends ~= false)
+
+	whitelistUserIds = {}
+	if type(cfg.whitelistUserIds) == "table" then
+		for _, uid in ipairs(cfg.whitelistUserIds) do
+			local num = tonumber(uid)
+			if num then whitelistUserIds[num] = true end
+		end
 	end
+	refreshWhitelistLabel()
 
 	for bindId in pairs(keybinds) do
 		local kcName = type(cfg.keybinds) == "table" and cfg.keybinds[bindId] or nil
 		local resolvedKey = nil
 		if type(kcName) == "string" then
-			local okEnum, enumVal = pcall(function()
-				return Enum.KeyCode[kcName]
+			pcall(function()
+				local e = Enum.KeyCode[kcName]
+				if typeof(e) == "EnumItem" then resolvedKey = e end
 			end)
-			if okEnum and typeof(enumVal) == "EnumItem" then
-				resolvedKey = enumVal
-			end
 		end
 		keybinds[bindId] = resolvedKey
 		refreshBindButtonText(bindId)
 	end
 
 	applyEspState(cfg.espActive == true)
+	applyBoxState(cfg.boxActive == true)
+	applyNamesState(cfg.namesActive == true)
 	applyLinesState(cfg.linesActive == true)
-	applyHealthState(cfg.healthActive == true)
+	applySkeletonState(cfg.skeletonActive == true)
 	applyWallCheckState(cfg.wallCheckActive == true)
 	applyFovState(cfg.showFovActive == true)
 	applyAimbotState(cfg.aimbotActive == true)
 end
 
-local function writeConfigToDisk(cfg)
-	if type(writefile) == "function" then
-		local okEncode, encoded = pcall(function()
-			return HttpService:JSONEncode(cfg)
-		end)
-		if okEncode and type(encoded) == "string" then
-			local okWrite = pcall(function()
-				writefile(CONFIG_FILE_NAME, encoded)
-			end)
-			return okWrite
-		end
-	end
-	return false
-end
-
-local function readConfigFromDisk()
-	if type(isfile) == "function" and type(readfile) == "function" then
-		local okExists, exists = pcall(function()
-			return isfile(CONFIG_FILE_NAME)
-		end)
-		if okExists and exists then
-			local okRead, raw = pcall(function()
-				return readfile(CONFIG_FILE_NAME)
-			end)
-			if okRead and type(raw) == "string" and raw ~= "" then
-				local decodedOk, decoded = pcall(function()
-					return HttpService:JSONDecode(raw)
-				end)
-				if decodedOk and type(decoded) == "table" then
-					return cloneConfigTable(decoded), true
-				end
-			end
-		end
-	end
-	return nil, false
-end
-
-local function deleteConfigFromDisk()
-	if type(isfile) == "function" and type(delfile) == "function" then
-		pcall(function()
-			if isfile(CONFIG_FILE_NAME) then
-				delfile(CONFIG_FILE_NAME)
-			end
-		end)
-	end
-end
-
 saveConfigBtn.MouseButton1Click:Connect(function()
 	local cfg = serializeCurrentConfig()
-	savedConfigMemory = cloneConfigTable(cfg)
-	local diskSaved = writeConfigToDisk(cfg)
-	configStatusLabel.Text = diskSaved
-		and ("Estado: Config guardada para User ID " .. tostring(LocalPlayer.UserId) .. " (persistente) ✔")
-		or ("Estado: Config guardada en sesión para User ID " .. tostring(LocalPlayer.UserId) .. " ✔")
+	savedConfigMemory = cfg
+	local okDisk = writeConfigToDisk(cfg)
+	configStatusLabel.Text = okDisk
+		and ("Estado: Config guardada en disco para " .. tostring(LocalPlayer.UserId) .. " ✔")
+		or ("Estado: Guardada en sesión (executor sin writefile) ✔")
 	configStatusLabel.TextColor3 = Color3.fromRGB(100, 235, 140)
 end)
 
 loadConfigBtn.MouseButton1Click:Connect(function()
-	local diskCfg, foundOnDisk = readConfigFromDisk()
-	local cfg = diskCfg or (savedConfigMemory and cloneConfigTable(savedConfigMemory))
-
+	local diskCfg = readConfigFromDisk()
+	local cfg = diskCfg or savedConfigMemory
 	if not cfg then
 		configStatusLabel.Text = "Estado: No tienes configuración guardada"
 		configStatusLabel.TextColor3 = Color3.fromRGB(255, 180, 90)
 		return
 	end
-
-	if not isConfigOwnedByCurrentUser(cfg) then
-		configStatusLabel.Text = "Estado: Acceso denegado (config de otro usuario) 🚫"
-		configStatusLabel.TextColor3 = Color3.fromRGB(255, 85, 105)
-		return
-	end
-
-	savedConfigMemory = cloneConfigTable(cfg)
-	if not foundOnDisk then
-		writeConfigToDisk(savedConfigMemory)
-	end
-	applyConfigData(savedConfigMemory)
-	configStatusLabel.Text = "Estado: Tu configuración fue cargada ✔"
+	savedConfigMemory = cfg
+	applyConfigData(cfg)
+	configStatusLabel.Text = "Estado: Configuración cargada ✔"
 	configStatusLabel.TextColor3 = Color3.fromRGB(110, 205, 255)
 end)
 
 resetConfigBtn.MouseButton1Click:Connect(function()
 	savedConfigMemory = nil
 	deleteConfigFromDisk()
-	applyConfigData({
-		ownerUserId = LocalPlayer.UserId,
-		ownerDeviceId = tostring(deviceID),
-		espActive = false,
-		linesActive = false,
-		healthActive = false,
-		aimbotActive = false,
-		wallCheckActive = false,
-		showFovActive = false,
-		fovRadius = 120,
-		fovTransparency = 0.00,
-		smoothness = 0.20,
-		selectedClickMode = "Click Derecho",
-		keybinds = {}
-	})
-	configStatusLabel.Text = "Estado: Tu configuración fue restablecida"
+	whitelistUserIds = {}
+	refreshWhitelistLabel()
+	setFriendsWhitelist(true)
+	espMaxDistance = 5000; espDistValueLabel.Text = "5000"
+	aimbotMaxDistance = 2500; aimbotDistValueLabel.Text = "2500"
+	fovRadius = 120; fovValueLabel.Text = "120"
+	fovTransparency = 0.00; fovTransparencyValueLabel.Text = "0.00"
+	smoothness = 0.20; smoothnessValueLabel.Text = "0.20"
+	setClickModeOption("Click Derecho")
+	for bindId in pairs(keybinds) do keybinds[bindId] = nil; refreshBindButtonText(bindId) end
+	enforceAllFeaturesOffOnStart()
+	configStatusLabel.Text = "Estado: Configuración borrada y restablecida"
 	configStatusLabel.TextColor3 = Color3.fromRGB(255, 115, 130)
 end)
 
--- Tarjeta inferior del usuario en Setting (Foto, Nombre e ID)
+-- Tarjeta de perfil
 local userProfileCard = Instance.new("Frame")
-userProfileCard.Name = "UserProfileCard"
 userProfileCard.Size = UDim2.new(1, -40, 0, 86)
-userProfileCard.Position = UDim2.new(0, 20, 1, -104)
+userProfileCard.Position = UDim2.new(0, 20, 0, 290)
 userProfileCard.BackgroundColor3 = Color3.fromRGB(22, 22, 28)
 userProfileCard.BorderSizePixel = 0
 userProfileCard.Parent = settingTabFrame
-
-local profileCorner = Instance.new("UICorner")
-profileCorner.CornerRadius = UDim.new(0, 8)
-profileCorner.Parent = userProfileCard
-
-local profileStroke = Instance.new("UIStroke")
-profileStroke.Color = Color3.fromRGB(65, 55, 80)
-profileStroke.Thickness = 1
-profileStroke.Transparency = 0.55
-profileStroke.Parent = userProfileCard
+Instance.new("UICorner", userProfileCard).CornerRadius = UDim.new(0, 8)
 
 local avatarImage = Instance.new("ImageLabel")
-avatarImage.Name = "AvatarImage"
 avatarImage.Size = UDim2.new(0, 58, 0, 58)
 avatarImage.Position = UDim2.new(0, 14, 0.5, -29)
 avatarImage.BackgroundColor3 = Color3.fromRGB(32, 32, 42)
-avatarImage.BorderSizePixel = 0
-avatarImage.Image = ""
 avatarImage.Parent = userProfileCard
-
-local avatarCorner = Instance.new("UICorner")
-avatarCorner.CornerRadius = UDim.new(1, 0)
-avatarCorner.Parent = avatarImage
-
-local avatarStroke = Instance.new("UIStroke")
-avatarStroke.Color = Color3.fromRGB(210, 30, 140)
-avatarStroke.Thickness = 1.5
-avatarStroke.Parent = avatarImage
+Instance.new("UICorner", avatarImage).CornerRadius = UDim.new(1, 0)
 
 local displayNameText = (LocalPlayer.DisplayName ~= "" and LocalPlayer.DisplayName) or LocalPlayer.Name
 local userNameLabel = Instance.new("TextLabel")
@@ -1657,7 +1688,6 @@ userNameLabel.TextColor3 = Color3.fromRGB(245, 245, 255)
 userNameLabel.Font = Enum.Font.GothamBold
 userNameLabel.TextSize = 13
 userNameLabel.TextXAlignment = Enum.TextXAlignment.Left
-userNameLabel.TextTruncate = Enum.TextTruncate.AtEnd
 userNameLabel.Parent = userProfileCard
 
 local userIdLabel = Instance.new("TextLabel")
@@ -1672,99 +1702,76 @@ userIdLabel.TextXAlignment = Enum.TextXAlignment.Left
 userIdLabel.Parent = userProfileCard
 
 task.spawn(function()
-	local okThumb, thumbUrl = pcall(function()
-		return Players:GetUserThumbnailAsync(
-			LocalPlayer.UserId,
-			Enum.ThumbnailType.HeadShot,
-			Enum.ThumbnailSize.Size150x150
-		)
+	local ok, url = pcall(function()
+		return Players:GetUserThumbnailAsync(LocalPlayer.UserId, Enum.ThumbnailType.HeadShot, Enum.ThumbnailSize.Size150x150)
 	end)
-	if okThumb and thumbUrl and avatarImage and avatarImage.Parent then
-		avatarImage.Image = thumbUrl
-	end
+	if ok and url and avatarImage.Parent then avatarImage.Image = url end
 end)
 
 -- ==========================================
--- 5. VALIDACIÓN DE KEYS CONECTADA A GITHUB
+-- 5. VALIDACIÓN DE KEYS
 -- ==========================================
+local isVerifyingKey = false
 verifyButton.MouseButton1Click:Connect(function()
+	if isVerifyingKey then return end
 	local enteredKey = (keyBox.Text or ""):match("^%s*(.-)%s*$")
-
 	if enteredKey == "" then
-		keyBox.Text = ""
 		keyBox.PlaceholderText = "Ingresa una key"
 		return
 	end
 
+	isVerifyingKey = true
 	verifyButton.Text = "VERIFICANDO..."
 	local requestUrl = BASE_GITHUB_URL .. "?nocache=" .. tostring(os.clock())
 
-	local successGet, response = pcall(function()
-		if request then
-			local res = request({Url = requestUrl, Method = "GET"})
-			return res.Body
-		elseif syn and syn.request then
-			local res = syn.request({Url = requestUrl, Method = "GET"})
-			return res.Body
-		else
-			return game:HttpGet(requestUrl)
-		end
+	local okGet, response = pcall(function()
+		if request then return request({Url = requestUrl, Method = "GET"}).Body
+		elseif syn and syn.request then return syn.request({Url = requestUrl, Method = "GET"}).Body
+		else return game:HttpGet(requestUrl) end
 	end)
 
-	if not successGet or not response then
-		verifyButton.Text = "VERIFICAR"
-		keyBox.Text = ""
-		keyBox.PlaceholderText = "Error de red ❌"
-		return
+	if not okGet or not response then
+		verifyButton.Text = "VERIFICAR"; keyBox.Text = ""; keyBox.PlaceholderText = "Error de red ❌"; isVerifyingKey = false; return
 	end
 
-	local successDecode, keysData = pcall(function()
-		return HttpService:JSONDecode(response)
-	end)
-
-	if not successDecode or type(keysData) ~= "table" then
-		verifyButton.Text = "VERIFICAR"
-		keyBox.Text = ""
-		keyBox.PlaceholderText = "Base de datos corrupta"
-		return
+	local okDecode, keysData = pcall(function() return HttpService:JSONDecode(response) end)
+	if not okDecode or type(keysData) ~= "table" then
+		verifyButton.Text = "VERIFICAR"; keyBox.Text = ""; keyBox.PlaceholderText = "Base de datos corrupta"; isVerifyingKey = false; return
 	end
 
 	local keyData = keysData[enteredKey]
-
 	if not keyData then
-		verifyButton.Text = "VERIFICAR"
-		keyBox.Text = ""
-		keyBox.PlaceholderText = "Key inválida"
-		return
+		verifyButton.Text = "VERIFICAR"; keyBox.Text = ""; keyBox.PlaceholderText = "Key inválida"; isVerifyingKey = false; return
 	end
 
 	if type(keyData) == "table" then
-		if keyData.status == "expired" or (keyData.expirationTime and os.time() >= keyData.expirationTime) then
-			verifyButton.Text = "VERIFICAR"
-			keyBox.Text = ""
-			keyBox.PlaceholderText = "Key expirada ⏰"
-			return
+		local status = type(keyData.status) == "string" and keyData.status:lower() or ""
+		if status == "expired" or (keyData.expirationTime and os.time() >= tonumber(keyData.expirationTime)) then
+			verifyButton.Text = "VERIFICAR"; keyBox.Text = ""; keyBox.PlaceholderText = "Key expirada ⏰"; isVerifyingKey = false; return
 		end
-
-		if keyData.robloxUserId and LocalPlayer.UserId ~= keyData.robloxUserId then
-			verifyButton.Text = "VERIFICAR"
-			keyBox.Text = ""
-			keyBox.PlaceholderText = "Key no asignada a este usuario"
-			return
+		if keyData.robloxUserId and LocalPlayer.UserId ~= tonumber(keyData.robloxUserId) then
+			verifyButton.Text = "VERIFICAR"; keyBox.Text = ""; keyBox.PlaceholderText = "Key no asignada a este usuario"; isVerifyingKey = false; return
 		end
 	end
 
 	verifyButton.Text = "¡VERIFICADO!"
-	keyBox.PlaceholderText = "¡Verificado!"
-	task.wait(0.4)
-
+	task.wait(0.35)
 	enforceAllFeaturesOffOnStart()
+
+	local diskCfg = readConfigFromDisk()
+	if diskCfg and tonumber(diskCfg.ownerUserId) == LocalPlayer.UserId then
+		savedConfigMemory = diskCfg
+		applyConfigData(diskCfg)
+		configStatusLabel.Text = "Estado: Config persistida cargada automáticamente ✔"
+	end
+
 	keyFrame.Visible = false
 	mainPanel.Visible = true
+	isVerifyingKey = false
 end)
 
 -- ==========================================
--- 6. BOTONES DE MINIMIZAR, CERRAR, HOTKEYS Y ATAJO K
+-- 6. MINIMIZAR, CERRAR, HOTKEYS Y K
 -- ==========================================
 local isMinimized = false
 minimizeButton.MouseButton1Click:Connect(function()
@@ -1773,57 +1780,41 @@ minimizeButton.MouseButton1Click:Connect(function()
 	visualTabFrame.Visible = (not isMinimized) and (currentTabName == "Visual")
 	aimbotTabFrame.Visible = (not isMinimized) and (currentTabName == "Aimbot")
 	settingTabFrame.Visible = (not isMinimized) and (currentTabName == "Setting")
-
-	if isMinimized then
-		TweenService:Create(mainPanel, TweenInfo.new(0.22, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {Size = UDim2.new(0, PANEL_WIDTH, 0, 46)}):Play()
-		minimizeButton.Text = "+"
-	else
-		TweenService:Create(mainPanel, TweenInfo.new(0.22, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {Size = UDim2.new(0, PANEL_WIDTH, 0, PANEL_HEIGHT)}):Play()
-		minimizeButton.Text = "-"
-	end
+	TweenService:Create(mainPanel, TweenInfo.new(0.22), {
+		Size = isMinimized and UDim2.new(0, PANEL_WIDTH, 0, 46) or UDim2.new(0, PANEL_WIDTH, 0, PANEL_HEIGHT)
+	}):Play()
+	minimizeButton.Text = isMinimized and "+" or "-"
 end)
 
 closeButton.MouseButton1Click:Connect(function()
-	if connection then connection:Disconnect() end
-	fovCircle:Remove()
+	listeningBindId = nil
+	if connection then connection:Disconnect(); connection = nil end
+	for _, conn in pairs(charConnections) do conn:Disconnect() end
+	safeRemoveDrawing(fovCircle)
+	cleanupAllDrawings()
 	counterGui:Destroy()
-	for _, line in pairs(drawings) do if line then line:Remove() end end
-	for player in pairs(healthConnections) do cleanupHealth(player) end
-	for _, plr in ipairs(Players:GetPlayers()) do
-		if plr.Character then
-			cleanupHighlight(plr.Character)
-		end
-	end
 	screenGui:Destroy()
 end)
 
 UserInputService.InputBegan:Connect(function(input, gameProcessed)
-	if listeningBindId then
-		if input.UserInputType == Enum.UserInputType.Keyboard then
-			if input.KeyCode == Enum.KeyCode.Escape then
-				keybinds[listeningBindId] = nil
-			else
-				keybinds[listeningBindId] = input.KeyCode
-			end
-			local finishedId = listeningBindId
-			listeningBindId = nil
-			refreshBindButtonText(finishedId)
-		end
+	if input.UserInputType ~= Enum.UserInputType.Keyboard or input.KeyCode == Enum.KeyCode.Unknown then
 		return
 	end
-
+	if listeningBindId then
+		keybinds[listeningBindId] = (input.KeyCode == Enum.KeyCode.Escape) and nil or input.KeyCode
+		local finishedId = listeningBindId
+		listeningBindId = nil
+		refreshBindButtonText(finishedId)
+		return
+	end
 	if gameProcessed then return end
-
 	if input.KeyCode == Enum.KeyCode.K then
 		screenGui.Enabled = not screenGui.Enabled
 		return
 	end
-
-	if input.UserInputType == Enum.UserInputType.Keyboard then
-		for bindId, boundKey in pairs(keybinds) do
-			if boundKey and input.KeyCode == boundKey and toggleActions[bindId] then
-				toggleActions[bindId]()
-			end
+	for bindId, boundKey in pairs(keybinds) do
+		if boundKey and input.KeyCode == boundKey and toggleActions[bindId] then
+			toggleActions[bindId]()
 		end
 	end
 end)
